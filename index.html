@@ -930,7 +930,7 @@ async function imgKeep(key, k, b){             // newest IMG_KEEP images per are
 const imgShown = () => { const m = +$('iMon').value; return imgList.filter(e => !m || (e.months || []).includes(m)); };
 const imgNote = (html, warn) => { $('iInfo').innerHTML = warn ? `<span class="warn">${html}</span>` : html; };
 const boxed = () => !!(window.claude && window.claude.use);   // the Claude viewer: the page may not fetch from other servers
-const SITE = 'https://bcheseb.github.io/lidar-scout/';
+const SITE = 'https://cresusaurraelius.github.io/LidarScout/';
 function imgInfo(){
   if(!S) return;
   const e = S.img;
