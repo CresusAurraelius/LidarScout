@@ -16,7 +16,29 @@ To enable publishing, open [Settings → Pages](https://github.com/CresusAurrael
 select **Deploy from a branch**, choose **main** and **/ (root)**, and save.
 GitHub Pages then publishes pushes to `main` automatically. No build step is needed.
 
-Everything is fetched live by your browser from public services; nothing is stored here.
+## Working with 3D views
+
+- **Save view** names a tab and saves its camera, surface, imagery selection,
+  contours and measurement points in this browser. Choose **Save as new** to
+  keep a second angle on the same area. **Update saved view** replaces the snapshot.
+- Switch tabs to resume where you left off. Close a starred tab to put it away.
+  Reopen it from **All tabs** to return to the saved snapshot. Closing an
+  unstarred tab discards its points.
+- **All tabs** searches open and saved views by name or coordinates. Use the
+  pencil to rename a view, or double-click its tab. Drag the grip to reorder,
+  or use the move buttons in the list.
+- **Share → Copy link** captures the current view, including the tab name,
+  location, outline and points. Anyone with the link can open an independent
+  copy. Use Share again to send later changes.
+
+Tabs are local to this browser and site address. Clearing site data removes
+them. There is no fixed tab limit, but browser storage is finite. The 16 most
+recently cached areas can reuse local terrain data. Older areas may need to
+download again. Imagery availability depends on the provider.
+
+## Data sources
+
+Your browser gets terrain and imagery from public services.
 Elevation and the default photos are public-domain USGS data. Dated imagery: Esri World
 Imagery Wayback (Esri, Vantor/Maxar and other providers; view with attribution); NAIP
 (USDA) and Sentinel-2 (ESA Copernicus) through Microsoft's Planetary Computer; older NAIP

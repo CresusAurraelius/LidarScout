@@ -29,17 +29,63 @@ h1{flex:none}
 #nav button{flex:none;width:40px;padding:0;font-size:18px}
 #pick:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 body.tabs{--top:90px}
-#tabs{position:fixed;top:52px;left:0;right:0;height:38px;display:none;gap:4px;align-items:flex-end;padding:0 10px;overflow-x:auto;overflow-y:hidden;z-index:5;background:#0e1014;border-bottom:1px solid var(--line);scrollbar-width:none}
+#tabBar{position:fixed;inset:52px 0 auto;height:38px;display:none;align-items:center;background:#0e1014;border-bottom:1px solid var(--line);z-index:5;padding:0 8px;gap:6px}
+body.tabs #tabBar{display:flex}
+#tabs{display:flex;gap:4px;align-items:flex-end;overflow-x:auto;scrollbar-width:none;flex:1;height:100%}
 #tabs::-webkit-scrollbar{display:none}
-body.tabs #tabs{display:flex}
-.tab{flex:none;display:flex;align-items:center;max-width:230px;height:33px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:rgba(255,255,255,.04);color:var(--mute)}
+#allTabs{flex:none;min-height:30px;font-size:14px;padding:0 9px}
+#tabCount{color:var(--acc);font-variant-numeric:tabular-nums;margin-left:4px}
+.tab{flex:none;display:flex;align-items:center;max-width:230px;height:33px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:rgba(255,255,255,.04);color:var(--mute);user-select:none}
 .tab[aria-selected=true]{background:var(--panel);color:var(--ink);border-color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
 .tab button{min-height:0;height:31px;border:0;background:none;color:inherit;border-radius:7px}
-.tab .t{padding:0 4px 0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.tab .t{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;cursor:grab}
 .tab .t small{color:var(--mute);margin-left:5px;font-size:12px}
 .tab .x{padding:0 8px;font-size:17px;color:var(--mute)}
-.tab .x:hover{color:var(--ink)}
-.tab input{width:150px;height:26px;margin:0 6px;font:500 14px Barlow,sans-serif;color:var(--ink);background:#0e1014;border:1px solid var(--acc);border-radius:5px;padding:0 6px}
+.tab button:hover,.viewRow button:hover{color:var(--ink);background:#ffffff10}
+.grip{touch-action:none;padding:5px 2px 5px 7px;font:17px/1 system-ui;cursor:grab;color:var(--mute)}
+.tab.dragging{opacity:.5}
+.tab.before{box-shadow:-3px 0 var(--acc)}
+.tab.after{box-shadow:3px 0 var(--acc)}
+#viewActions{display:flex;gap:6px;margin-left:auto;flex:none}
+#viewActions[hidden],#nav[hidden]{display:none}
+#nav[hidden] ~ #viewActions[hidden] + #bMap{margin-left:auto}
+#viewActions button{display:flex;align-items:center;gap:6px}
+#viewActions svg,.viewRow svg,#allTabs svg{width:16px;height:16px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#viewActions .bookmarked,.bookmark{color:var(--acc)}
+#viewActions .bookmarked svg{fill:var(--acc)}
+dialog{color:var(--ink);background:#191d24;width:min(430px,94vw);max-height:85dvh;border:1px solid var(--line);padding:18px;border-radius:15px;box-shadow:0 16px 60px #0008}
+dialog::backdrop{background:#07090c99}
+dialog h2{margin:0;font:600 21px "Barlow Semi Condensed",sans-serif}
+dialog p{margin:8px 0 14px;color:var(--mute)}
+dialog input{font:inherit;background:#0f1116;padding:10px;border:1px solid var(--line);border-radius:8px;width:100%;color:var(--ink)}
+dialog input:focus{outline:1px solid var(--acc)}
+.dialogHead,.dialogFoot,.viewRow{display:flex;align-items:center;gap:6px}
+.dialogHead{justify-content:space-between;margin-bottom:10px}
+.dialogFoot{justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.dialogFoot .primary{color:#14171c;background:var(--acc);font-weight:600}
+.dialogHead button,.viewRow button{background:none;border:0;color:var(--mute);min-width:32px;padding:0 7px}
+.dialogHead button{font-size:23px}
+#library{width:min(510px,96vw)}
+#library[open]{display:flex;flex-direction:column}
+#library p{font-size:14px;margin-bottom:6px}
+#viewList{overflow:auto;overscroll-behavior:contain;min-height:60px;max-height:55dvh;margin:6px -6px 0}
+.viewRow{border-bottom:1px solid var(--line);gap:2px;padding:5px 0}
+.viewRow.current{background:#e2894b12;border-radius:8px}
+.viewRow .rowName{text-align:left;flex:1;color:var(--ink);overflow-wrap:anywhere}
+.viewRow small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
+.viewRow button:disabled{opacity:.3;cursor:default}
+#viewNotice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;background:#242930;color:var(--ink);box-shadow:0 4px 24px #0006;border:1px solid var(--line);border-radius:9px;padding:10px 16px;width:max-content;max-width:90vw}
+@media(max-width:760px){
+  header{gap:6px;padding:0 8px}
+  #viewActions button,#bMap{padding:0 9px;font-size:14px}
+  #viewActions .wide,.tab .t small{display:none}
+  .tab{max-width:min(195px,58vw)}
+  .grip{padding:6px 7px}
+  #nav:not([hidden]) ~ #viewActions:not([hidden]) svg{display:none}
+  header:has(#nav:not([hidden])):has(#viewActions:not([hidden])) h1{display:none}
+  #nav button{display:none}
+  #library{padding:12px}
+}
 #view{position:fixed;inset:var(--top) 0 0 0}
 #view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);z-index:4}
@@ -154,8 +200,30 @@ button[aria-pressed=true]{background:var(--acc);color:#14171c;border-color:var(-
 <body>
 <header><h1>Canyon <span>scouting</span></h1><nav id="nav" aria-label="Canyons">
   <button id="prev" aria-label="Previous canyon">‹</button><select id="pick" aria-label="Canyon"></select><button id="next" aria-label="Next canyon">›</button></nav>
+  <div id="viewActions" hidden>
+    <button id="saveView" aria-label="Save view" title="Save this 3D view in this browser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4Z"/></svg><span>Save<span class="wide"> view</span></span></button>
+    <button id="shareView" title="Share a link to this 3D view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg>Share</button>
+  </div>
   <button id="bMap" aria-pressed="false" title="Pick any spot in the US on a map">Map</button></header>
-<div id="tabs" role="tablist" aria-label="Areas you've opened"></div>
+<div id="tabBar">
+  <div id="tabs" role="tablist" aria-label="Open 3D views"></div>
+  <button id="allTabs" aria-haspopup="dialog" aria-controls="library">All tabs <span id="tabCount"></span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <div class="dialogHead"><h2 id="libraryTitle">All tabs</h2><button data-dismiss aria-label="Close all tabs menu">×</button></div>
+  <input type="search" id="findTab" placeholder="Search by name or coordinates" aria-label="Search tabs" autofocus>
+  <p>Drag tabs by the grip to reorder. Saved views stay here when closed.</p>
+  <div id="viewList"></div>
+</dialog>
+<dialog id="viewDialog" aria-labelledby="viewTitle">
+  <form id="viewForm">
+    <div class="dialogHead"><h2 id="viewTitle"></h2><button type="button" data-dismiss aria-label="Cancel">×</button></div>
+    <p id="viewHelp"></p>
+    <input id="viewField" autocomplete="off" autofocus>
+    <div class="dialogFoot"><button type="button" id="viewExtra" hidden></button><button type="submit" id="viewSubmit" class="primary"></button></div>
+  </form>
+</dialog>
+<div id="viewNotice" role="status" hidden></div>
 <section id="map" hidden aria-label="Map: pick a spot to open in 3D">
   <div id="lmap"></div>
   <div id="mapui" class="panel">
@@ -294,7 +362,7 @@ let S = null, terrain = null, pts = [], last = 0, moving = false, snapR = 3, spo
 let surface = 'photo';                         // 'photo' or 'elev'; kept across canyons and visits
 try { if(localStorage.getItem('surface') === 'elev') surface = 'elev'; } catch(e){}
 function setMode(m, chosen){
-  if(chosen){ surface = m; try { localStorage.setItem('surface', m); } catch(e){} }
+  if(chosen){ scheduleView(); surface = m; try { localStorage.setItem('surface', m); } catch(e){} }
   const photo = m === 'photo' && !!mat.uniforms.photo.value;
   mat.uniforms.usePhoto.value = photo ? 1 : 0;
   $('mPhoto').setAttribute('aria-pressed', photo); $('mElev').setAttribute('aria-pressed', !photo);
@@ -318,7 +386,7 @@ async function fetchProgress(url, label){
 }
 let loadTok = 0;                               // a newer load makes older ones give up quietly
 const stale = t => t !== loadTok;
-async function openSpot(id){
+async function openSpot(id, request){
   const tok = ++loadTok, sp = spots.find(s => s.id === id) || spots[0];
   $('mPhoto').textContent = 'Photo'; $('mPhoto').title = 'i';
   setPick(sp.id);
@@ -332,7 +400,7 @@ async function openSpot(id){
   d.res = {m: 1, label: '1 m lidar', good: true}; d.link = null; d.key = sp.id;
   const photo = sp.photo ? await fetchProgress(sp.photo, 'Loading aerial photo') : null;
   if(stale(tok)) return;
-  await build(d, h, photo); touchTab(sp.id, d, sp.name, true);
+  if(await build(d, h, photo, request, tok)) touchTab(d, sp.name, true);
 }
 
 // ---------- any spot in the US, straight from USGS ----------
@@ -463,7 +531,7 @@ async function notBlank(blob){               // outside NAIP coverage the servic
   for(let i = 0; i < px.length; i += 4){ const v = px[i] + px[i+1] + px[i+2]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
   return hi - lo < 12 ? null : blob;
 }
-async function openLive(lat, lon, w, h, cell, shp){
+async function openLive(lat, lon, w, h, cell, shp, request){
   const tok = ++loadTok, sq = boxAt(lat, lon, w, h, cell), t0 = performance.now();
   if(!boxOK(sq)) throw new Error(`${sq.nx} × ${sq.ny} points is more than a browser can handle; pick coarser detail or a smaller area`);
   const big = sq.nx * sq.ny > 2e6 || Math.max(sq.W, sq.H) > 1500;
@@ -494,8 +562,9 @@ async function openLive(lat, lon, w, h, cell, shp){
       note = 'Opening your saved copy…';
       const ph = await cacheGet('p:' + key);
       if(stale(tok)) return;
-      const d = {routes: [], ...kept.meta, name: tabName(key, kept.meta.name), key, link, sq: {u: sq.u, L: sq.L, B: sq.B}};
-      await build(d, kept.z, ph || null); touchTab(key, d);
+      const d = {routes: [], ...kept.meta, key, link, sq: {u: sq.u, L: sq.L, B: sq.B}};
+      if(!await build(d, kept.z, ph || null, request, tok)) return;
+      touchTab(d);
       if(!d.res.m) checkRes(sq).then(r => { if(r && !stale(tok)){ S.res = r; readout(); keepData(key, S, kept.z, null); } }).catch(() => {});   // first check failed: try again
       if(!ph){ $('mPhoto').textContent = 'Photo…'; $('mPhoto').title = 'The aerial photo is still loading';
         fetchPhoto().then(b => { if(b) cachePut('p:' + key, b); if(stale(tok)) return; $('mPhoto').textContent = 'Photo'; $('mPhoto').title = 'i'; if(b) setPhoto(b); }); }
@@ -514,19 +583,22 @@ async function openLive(lat, lon, w, h, cell, shp){
     for(const v of z){ if(v < zmin) zmin = v; if(v > zmax) zmax = v; }
     for(let i = 0; i < n; i++) z[i] -= zmin;
     const shape = shp ? shp.rings.map(r => r.map(([la, lo]) => { const [x, y] = sq.u.fwd(lo, la); return [x - sq.L, y - sq.B]; })) : null;
-    const d = {name: tabName(key, title), key, sq: {u: sq.u, L: sq.L, B: sq.B}, shape, shapeLL: shp || null, lat, lon, W: sq.nx, H: sq.ny, d: sq.d, zmin, zmax,
+    const d = {name: title, key, sq: {u: sq.u, L: sq.L, B: sq.B}, shape, shapeLL: shp || null, lat, lon, W: sq.nx, H: sq.ny, d: sq.d, zmin, zmax,
       corners: sq.corners, routes: [], res: res || {m: 0, label: 'Resolution not checked', note: 'the USGS catalog did not answer; open the map and click here to try again.'}, link};
-    await build(d, z, photo); touchTab(key, d); keepData(key, d, z, photo);
+    if(stale(tok) || !await build(d, z, photo, request, tok)) return;
+    touchTab(d); keepData(key, d, z, photo);
     if(got === WAIT){                           // the photo is still on its way: add it when it lands
       $('mPhoto').textContent = 'Photo…'; $('mPhoto').title = 'The aerial photo is still loading';
-      photoP.then(b => { if(b && tabs.some(t => t.key === key)) cachePut('p:' + key, b); if(stale(tok)) return; $('mPhoto').textContent = 'Photo'; $('mPhoto').title = 'i'; if(b) setPhoto(b); });
+      photoP.then(b => { if(b && tabs.some(t => areaOf(t.key) === key)) cachePut('p:' + key, b); if(stale(tok)) return; $('mPhoto').textContent = 'Photo'; $('mPhoto').title = 'i'; if(b) setPhoto(b); });
     }
   } finally { clearInterval(tick); }
 }
 
-async function build(d, h, photo){
+async function build(d, h, photo, request, tok){
+  const tabKey = d.key + request.suffix, shared = request.shared;
+  const pose = shared?.pose || tabFor(tabKey)?.pose;
   const W = d.W, H = d.H;
-  S = {...d, h, Wm: W * d.d, Hm: H * d.d};
+  S = {...d, h, tabKey, shared, ready:false, Wm: W * d.d, Hm: H * d.d};
   if(terrain){ scene.remove(terrain); terrain.geometry.dispose(); }
   const pos = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
   for(let r = 0; r < H; r++) for(let c = 0; c < W; c++){
@@ -549,29 +621,34 @@ async function build(d, h, photo){
   mat.uniforms.zlo.value = d.zmin; mat.uniforms.zhi.value = d.zmax; mat.uniforms.z0.value = d.zmin;
   $('lgLo').textContent = `${d.zmin.toFixed(0)} m · ${(d.zmin * FT).toFixed(0)} ft`;
   $('lgHi').textContent = `${d.zmax.toFixed(0)} m · ${(d.zmax * FT).toFixed(0)} ft`;
-  await setPhoto(photo); imgSetup();
-  pts = loadPts(d); last = Math.max(0, pts.length - 1); moving = false; snapR = Math.max(3, 2 * d.d);
+  await setPhoto(photo);
+  if(stale(tok)) return false;
+  imgSetup(pose);
+  pts = viewPoints(S,pose); last = Math.max(0, pts.length - 1); moving = false; snapR = Math.max(3, 2 * d.d);
   const relief = d.zmax - d.zmin;              // contour step: 5 m, or coarser on big mountains
   mat.uniforms.cint.value = [5, 10, 20, 25, 50, 100, 200, 500].find(v => relief / v <= 60) || 1000;
   $('bCont').textContent = `${mat.uniforms.cint.value} m contours`;
   const s = Math.max(S.Wm, S.Hm); camera.near = s / 5000; camera.far = s * 20; camera.updateProjectionMatrix();
   drawShape();
-  home(); update(); if(!$('stl').hidden) stlInfo();
-  load.style.display = 'none';
+  restorePose(pose); update(); if(!$('stl').hidden) stlInfo();
+  load.style.display = 'none'; return true;
 }
 async function setPhoto(photo){               // the area's own photo: USGS NAIP, or the one saved with a canyon
   S.photo0 = photo || null;
   if(S.img) return imgInfo();                  // a dated image is on show: keep it
   await showTex(photo); imgInfo();
 }
+let textureId = 0;
 async function showTex(photo){
+  const id = ++textureId;
   if(mat.uniforms.photo.value){ mat.uniforms.photo.value.dispose(); mat.uniforms.photo.value = null; }
   setMode('elev', false);
   if(photo){
     const url = URL.createObjectURL(photo);
     await new Promise(res => new THREE.TextureLoader().load(url, t => {
       t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      mat.uniforms.photo.value = t; URL.revokeObjectURL(url); res(); }, undefined, res));
+      if(id === textureId) mat.uniforms.photo.value = t; else t.dispose();
+      URL.revokeObjectURL(url); res(); }, undefined, () => { URL.revokeObjectURL(url); res(); }));
   }
   setMode(surface, false);
 }
@@ -958,7 +1035,7 @@ function imgUI(){
   if(cur && (i >= 0 || !imgList.length)) $('iDate').value = String(cur.id);
   $('iOld').disabled = !L.length || i === L.length - 1; $('iNew').disabled = !L.length || i === 0;
 }
-async function imgLoadList(){
+async function imgLoadList(wanted, restoring = false){
   const src = $('iSrc').value; if(src === 'base' || !S) return;
   const F = imgFrame(), key = S.key, t = ++imgListTok, lk = `${key}|${src}${src === 's2' ? '|' + $('iCld').value : ''}`;
   const live = () => t === imgListTok && S && S.key === key && $('iSrc').value === src;
@@ -978,11 +1055,11 @@ async function imgLoadList(){
       if(src === 'wb'){
         const L0 = await wbList(F, n => { if(live() && !(S.img && S.img.src === src)) imgNote(`Looking through Esri's versions… ${n} found`); });
         if(!live()) return;
-        if(L0.length){ use(L0.slice()); if(!S.img || S.img.src !== src) imgShow(L0[0]); }   // newest first, while the dates come in
+        if(L0.length){ use(L0.slice()); if(!wanted && (!S.img || S.img.src !== src)) imgShow(L0[0]); }   // newest first, while the dates come in
         L = L0.length ? await wbDates(F, L0, () => { if(live()){ imgUI(); if(S.img && S.img.src === src && !S.img.wait && !/^Loading/.test($('iInfo').textContent)) imgInfo(); } }) : L0;
       }
       else L = src === 'naip' ? await naipList(F, L0 => { if(live() && L0.length){ L0.sort((a, b) => b.date.localeCompare(a.date)); imgBusy = true; use(L0); imgBusy = true;
-          if(!S.img || S.img.src !== src) imgShow(L0[0]); } }) : src === 'usfs' ? await usfsList(F) : await s2List(F, +$('iCld').value);
+          if(!wanted && (!S.img || S.img.src !== src)) imgShow(L0[0]); } }) : src === 'usfs' ? await usfsList(F) : await s2List(F, +$('iCld').value);
       L.sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
       imgLists.set(lk, L); cachePut(ck, {t: Date.now(), L});
     } catch(e){
@@ -993,6 +1070,12 @@ async function imgLoadList(){
   if(!live()) return;
   use(L);
   if(!L.length) return imgNote(src === 'usfs' ? 'No old Forest Service photos here. They cover only parts of the national forests in New Mexico, Arizona and Alaska.' : 'Nothing from this source covers this area.', true);
+  if(restoring) return;
+  if(wanted){
+    const entry = L.find(e => String(e.id) === wanted.id);
+    if(entry) return imgShow(entry, true);
+    return imgNote('The saved image is unavailable. Choose another date.', true);
+  }
   if(!S.img || S.img.src !== src){ const V = imgShown(); imgShow(V[0] || L[0]); } else if(!/^Loading/.test($('iInfo').textContent)) imgInfo();
 }
 async function imgShow(e, quiet){
@@ -1001,7 +1084,9 @@ async function imgShow(e, quiet){
   try {
     const b = await imgGet(e, F, (k, n) => { if(t === imgTok) imgNote(`Loading <b>${esc(e.label)}</b>… ${k} of ${n} tiles`); }, key);
     if(t !== imgTok || !S || S.key !== key) return;
-    S.img = e; await showTex(b);
+    S.img = e; S.pendingImage = null; await showTex(b);
+    if(t !== imgTok || S.key !== key) return;
+    scheduleView();
     if(!quiet) setMode('photo', true);
     store('img:' + key, JSON.stringify({e, cloud: $('iCld').value}));
     imgUI(); imgInfo(); imgPrefetch(e, F, key);
@@ -1031,15 +1116,20 @@ function imgStep(k){                             // +1 older, -1 newer
   const i = S.img ? L.findIndex(x => x.id === S.img.id) : -1, j = i < 0 ? 0 : Math.min(L.length - 1, Math.max(0, i + k));
   if(j !== i) imgShow(L[j]);
 }
-function imgSetup(){                             // a new area: restore its pick
+function imgSetup(pose){                             // a new area: restore its pick
   imgTok++; imgListTok++; imgList = []; imgBusy = false; S.img = null;
   for(const o of $('iSrc').options){ o.textContent = SRCS[o.value]() + (boxed() && o.value !== 'base' ? ' (not here)' : ''); o.disabled = boxed() && o.value !== 'base'; }
   let c = null; try { c = JSON.parse(store('img:' + S.key) || 'null'); } catch(e){}
-  const e = !boxed() && c && c.e && SRCS[c.e.src] ? c.e : null;
-  $('iSrc').value = e ? e.src : 'base';
-  if(c && c.cloud) $('iCld').value = c.cloud;
+  const wanted = !boxed() && pose?.image;
+  S.pendingImage = wanted || null;
+  const match = !pose || (wanted && wanted.src === c?.e?.src && wanted.id === String(c.e.id));
+  const e = !boxed() && match && c && c.e && SRCS[c.e.src] ? c.e : null;
+  $('iMon').value = '0';
+  $('iSrc').value = e?.src || wanted?.src || 'base';
+  $('iCld').value = wanted?.cloud || c?.cloud || '30';
   imgUI(); imgInfo();
-  if(e){ imgShow(e, true); imgLoadList(); }
+  if(e){ imgShow(e, true); imgLoadList(e, true); }
+  else if(wanted) imgLoadList(wanted);
   baseDate();
 }
 async function baseDate(){                        // when the default USGS photo was flown, from that service's catalogue
@@ -1056,6 +1146,7 @@ async function baseDate(){                        // when the default USGS photo
   } catch(e){}
 }
 $('iSrc').onchange = async () => {
+  S.pendingImage = null; scheduleView();
   imgListTok++; imgList = []; imgBusy = false;
   if($('iSrc').value === 'base'){
     imgTok++; S.img = null; store('img:' + S.key, '{}'); imgUI();
@@ -1170,7 +1261,7 @@ function update(){
     marks.add(new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffee55})));
   }
   $('bMove').setAttribute('aria-pressed', moving);
-  readout(); drawProfile(); if(!$('ge').hidden) geInfo(); savePts();
+  readout(); drawProfile(); if(!$('ge').hidden) geInfo(); scheduleView();
 }
 const mft = (v, d = 1) => `<span>${v.toFixed(d)} m</span><span>${(v * FT).toFixed(0)} ft</span>`;
 function readout(){
@@ -1253,7 +1344,7 @@ const act = {
   clear(){ pts = []; last = 0; moving = false; update(); },
   move(){ moving = !!pts.length && !moving; update(); },
   photo(){ setMode(mat.uniforms.usePhoto.value ? 'elev' : 'photo', true); },
-  cont(){ const u = mat.uniforms.cont; u.value = 1 - u.value; $('bCont').setAttribute('aria-pressed', u.value === 1); },
+  cont(){ scheduleView(); const u = mat.uniforms.cont; u.value = 1 - u.value; $('bCont').setAttribute('aria-pressed', u.value === 1); },
   async copy(){
     const rows = ['point,lat,lon,elev_m,elev_ft', ...pts.map((p, i) => { const [la, lo] = latlon(p[0], p[1]); return `${i+1},${la.toFixed(6)},${lo.toFixed(6)},${Z(p).toFixed(2)},${(Z(p)*FT).toFixed(1)}`; })];
     try { await navigator.clipboard.writeText(rows.join('\n')); $('bCopy').textContent = 'Copied'; }
@@ -1300,7 +1391,7 @@ cv.addEventListener('dblclick', e => {        // orbit around this spot; drop th
   recent = []; for(let i = 0; i < k; i++) pts.pop(); last = Math.max(0, pts.length - 1); update();
   const p = pick(e); if(p){ controls.target.set(...p); controls.update(); } });
 addEventListener('keydown', e => {
-  if(!S || e.target.closest('input,textarea')) return;
+  if(!S || e.target.closest('input,textarea,dialog,select') || !$('map').hidden) return;
   const k = e.key;
   if(k === 'x') act.clear(); else if(k === 'u' || k === 'Backspace') act.undo(); else if(k === 'm') act.move();
   else if(k === 'l') snap(true); else if(k === 'h') snap(false); else if(k === 'i') act.photo(); else if(k === 'k') act.cont();
@@ -2182,12 +2273,102 @@ $('fKml').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if
   m.addEventListener('dragover', e => e.preventDefault());
   m.addEventListener('drop', e => { e.preventDefault(); n = 0; m.classList.remove('drop'); const f = e.dataTransfer.files[0]; if(f) loadKml(f); });
 }
-$('bMap').onclick = () => { location.hash = $('map').hidden ? 'map' : (S && S.link ? S.link.slice(1) : $('pick').value); };
+$('bMap').onclick = () => { location.hash = $('map').hidden ? 'map' : (S?.ready ? S.tabKey : mostRecent()?.key || 'map'); };
 
 // ---------- saved areas: a tab for each area you open; elevation, photo and points kept in this browser ----------
-const TAB_MAX = 40, CACHE_MAX = 16;              // tabs listed; areas whose data stays saved (older ones download again)
-let tabs = []; try { tabs = JSON.parse(store('tabs') || '[]').filter(t => t && t.key); } catch(e){}
-const saveTabs = () => store('tabs', JSON.stringify(tabs));
+// A tab has its own working view and optional saved snapshot. Tabs of the same
+// area share the large terrain cache. Old tabs used the area as their key.
+const CACHE_MAX = 16;
+let tabs = [];
+try { tabs = JSON.parse(store('tabs') || '[]').filter(t => t && typeof t.key === 'string'); } catch(e){}
+const areaOf = key => key.split('&tab=')[0];
+const newKey = area => area + '&tab=' + Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('-');
+const tabFor = key => tabs.find(t => t.key === key);
+const currentTab = () => S && tabFor(S.tabKey);
+// A link can be opened in another browser window. Keep the library in sync
+// so a later camera change here won't discard tabs from that window.
+addEventListener('storage', event => {
+  if(event.key !== 'tabs' || !event.newValue) return;
+  const known = new Map(tabs.map(t => [t.key,t]));
+  tabs = JSON.parse(event.newValue).map(t => Object.assign(known.get(t.key) || {}, t));
+  const t = currentTab();
+  if(S?.ready && (!t || t.closed)){
+    S.ready = false;
+    location.hash = 'map';
+  } else if(S?.ready && t.custom && t.name !== S.name){
+    S.name = t.name; readout();
+  }
+  renderTabs();
+});
+const mostRecent = () => tabs.filter(t => !t.closed).sort((a,b) => b.used - a.used)[0];
+let noticeTimer;
+function notifyView(message){
+  $('viewNotice').textContent = message; $('viewNotice').hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => $('viewNotice').hidden = true, 3500);
+}
+function saveTabs(){
+  try { localStorage.setItem('tabs', JSON.stringify(tabs)); return true; }
+  catch { notifyView('Browser storage unavailable or full. Changes are only in this window.'); return false; }
+}
+function captureView(){
+  const image = S.img ? {src:S.img.src, id:String(S.img.id), cloud:$('iCld').value} : S.pendingImage;
+  return {
+    camera: [...camera.position.toArray(), ...controls.target.toArray()].map(n => +n.toFixed(4)),
+    surface, contours: !!mat.uniforms.cont.value, image,
+    points: pts.map(([x,y,z]) => [+x.toFixed(2), +y.toFixed(2), +(z + S.zmin).toFixed(2)])
+  };
+}
+// Share catalog identifiers only. Image URLs and metadata come from the local
+// service lookup, never from the link.
+function readShared(raw){
+  if(raw.length > 250000) throw Error('View link is too large');
+  const v = JSON.parse(raw);
+  const vector = (a, n) => Array.isArray(a) && a.length === n && a.every(x => Number.isFinite(x) && Math.abs(x) < 1e7);
+  if(v?.v !== 1 || typeof v.name !== 'string' || !vector(v.camera,6) ||
+     !Array.isArray(v.points) || v.points.length > 3000 || !v.points.every(p => vector(p,3)) ||
+     !['photo','elev'].includes(v.surface)) throw Error('Invalid view link');
+  let image;
+  const i = v.image;
+  if(i && ['wb','s2','naip','usfs'].includes(i.src) && typeof i.id === 'string' && i.id.length <= 250)
+    image = {src:i.src, id:i.id, cloud:['10','30','60','101'].includes(i.cloud) ? i.cloud : '30'};
+  return {name:v.name.trim().slice(0,80), pose:{camera:v.camera, surface:v.surface, contours:!!v.contours, points:v.points, image}};
+}
+let rememberTimer;
+function rememberView(){
+  clearTimeout(rememberTimer);
+  const t = currentTab();
+  if(!t || t.closed || !S.ready || dragI >= 0) return;
+  t.pose = captureView();
+  saveTabs();
+}
+function scheduleView(){
+  if(!S?.ready || !$('map').hidden) return;
+  clearTimeout(rememberTimer);
+  rememberTimer = setTimeout(rememberView, 350);
+}
+controls.addEventListener('change', scheduleView);
+addEventListener('pagehide', rememberView);
+document.addEventListener('visibilitychange', () => { if(document.hidden) rememberView(); });
+
+function restorePose(pose){
+  // Flush any residual OrbitControls motion before placing the camera.
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;
+  if(!pose) return home();
+  camera.position.fromArray(pose.camera);
+  controls.target.fromArray(pose.camera, 3);
+  controls.update();
+  surface = pose.surface; setMode(surface, false);
+  if(!!mat.uniforms.cont.value !== pose.contours) act.cont();
+}
+function viewPoints(d, pose){
+  let list = pose?.points;
+  if(!list){ // Migrate measurements from the original per-area storage.
+    try { list = JSON.parse(store('pts:' + d.tabKey) || '[]'); } catch { list = []; }
+  }
+  return list.filter(([x,y]) => x >= 0 && y >= 0 && x <= d.W*d.d && y <= d.H*d.d)
+    .map(([x,y,z]) => [x,y,z - d.zmin]);
+}
 let dbP = null;
 const idb = () => dbP || (dbP = new Promise(res => {
   setTimeout(() => res(null), 2500);            // no answer: carry on without the saved copies
@@ -2202,69 +2383,244 @@ async function idbDo(mode, f, get){
 const cacheGet = k => idbDo('readonly', s => s.get(k), true);
 const cachePut = (k, v) => idbDo('readwrite', s => s.put(v, k));
 const cacheDel = k => idbDo('readwrite', s => { s.delete('z:' + k); s.delete(IDBKeyRange.bound(`i:${k}|`, `i:${k}|￿`)); return s.delete('p:' + k); });
-const tabName = (key, fallback) => { const t = tabs.find(t => t.key === key); return t && t.custom ? t.name : fallback; };
 const sizeLabel = m => m >= 1000 ? `${+(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
-function touchTab(key, d, name, spot){
-  let t = tabs.find(t => t.key === key);
-  if(!t){ t = {key}; tabs.push(t); }
-  if(!t.custom) t.name = name || (d.shapeLL && d.shapeLL.name ? d.shapeLL.name : `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`);
+function touchTab(d, name, spot){
+  let t = tabFor(S.tabKey);
+  if(!t){ t = {key:S.tabKey}; tabs.push(t); }
+  if(S.shared?.name){ t.name = S.shared.name; t.custom = true; }
+  if(!t.custom) t.name = name || d.shapeLL?.name || `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`;
   if(spot) t.spot = true;
-  const W = d.W * d.d, H = d.H * d.d; t.size = Math.abs(W - H) < 1 ? sizeLabel(W) : `${sizeLabel(W)} × ${sizeLabel(H)}`;
-  t.used = Date.now();
-  if(S && S.key === key && !t.spot) setPick('live', t.name);
-  while(tabs.length > TAB_MAX) closeTab(tabs.filter(x => x.key !== key).sort((a, b) => a.used - b.used)[0].key, true);
-  saveTabs(); renderTabs();
-  const el = $('tabs').querySelector('[aria-selected=true]'); if(el) el.scrollIntoView({inline: 'nearest', block: 'nearest'});
+  const W = d.W * d.d, H = d.H * d.d;
+  t.size = Math.abs(W - H) < 1 ? sizeLabel(W) : `${sizeLabel(W)} × ${sizeLabel(H)}`;
+  t.used = Date.now(); t.closed = false;
+  if(t.custom) S.name = t.name;
+  if(!t.spot) setPick('live', t.name);
+  if(S.shared){
+    // Keep edits on the recipient's own tab. Reloading won't reimport the link.
+    history.replaceState(null, '', '#' + t.key);
+    delete S.shared;
+  }
+  S.ready = true; rememberView(); readout(); renderTabs(true);
 }
 async function keepData(key, d, z, photo){
   const meta = {}; ['name', 'shape', 'shapeLL', 'lat', 'lon', 'W', 'H', 'd', 'zmin', 'zmax', 'corners', 'routes', 'res', 'link'].forEach(k => meta[k] = d[k]);
   const ok = await cachePut('z:' + key, {meta, z});
   if(ok && photo) await cachePut('p:' + key, photo);
-  const t = tabs.find(t => t.key === key); if(!t) return;
-  t.cached = !!ok;
-  for(const o of tabs.filter(t => t.cached).sort((a, b) => b.used - a.used).slice(CACHE_MAX)){ o.cached = false; cacheDel(o.key); }
+  for(const t of tabs) if(areaOf(t.key) === key) t.cached = !!ok;
+  const areas = new Set(tabs.filter(t => t.cached).sort((a,b) => b.used - a.used).map(t => areaOf(t.key)));
+  for(const old of [...areas].slice(CACHE_MAX)){
+    cacheDel(old);
+    for(const t of tabs) if(areaOf(t.key) === old) t.cached = false;
+  }
+  saveTabs();
+}
+function closeTab(t, remove = false){
+  if(!tabs.includes(t)) return;
+  const active = t === currentTab() && !t.closed;
+  if(t.saved && !remove){
+    t.closed = true; t.pose = t.saved;
+    notifyView('Saved view kept in All tabs');
+  } else {
+    tabs.splice(tabs.indexOf(t), 1);
+    const area = areaOf(t.key);
+    if(!tabs.some(other => areaOf(other.key) === area)) cacheDel(area);
+    try { ['pts:', 'img:', 'ic:'].forEach(p => localStorage.removeItem(p + t.key)); } catch{}
+  }
+  saveTabs(); renderTabs();
+  if(active){
+    S.ready = false;
+    if($('map').hidden) location.hash = mostRecent()?.key || 'map';
+  }
+}
+const star = t => t.saved ? '<span class="bookmark" aria-label="Saved">★ </span>' : '';
+function renderTabs(reveal = false){
+  document.body.classList.toggle('tabs', tabs.length > 0);
+  const cur = currentTab();
+  $('viewActions').hidden = !$('map').hidden || !S?.ready || !cur || cur.closed;
+  $('saveView').classList.toggle('bookmarked', !!cur?.saved);
+  $('tabCount').textContent = tabs.length;
+  $('tabs').innerHTML = tabs.filter(t => !t.closed).map(t => `<div class="tab" role="tab" aria-selected="${t === cur && $('map').hidden}" data-k="${esc(t.key)}">
+    <span class="grip" aria-hidden="true" title="Drag to reorder">⠿</span>
+    <button class="t" title="${esc(t.name)} · Double-click to rename">${star(t)}${esc(t.name)}<small>${esc(t.size || '')}</small></button>
+    <button class="x" aria-label="Close ${esc(t.name)}" title="${t.saved ? 'Close and keep saved view' : 'Close and forget this tab and its points'}">×</button></div>`).join('');
+  if(reveal) $('tabs').querySelector('[aria-selected=true]')?.scrollIntoView({inline:'nearest',block:'nearest'});
+  if($('library').open) renderList();
+}
+function moveTab(t, target, after){
+  if(t === target || !t || !target) return;
+  tabs.splice(tabs.indexOf(t), 1);
+  tabs.splice(tabs.indexOf(target) + Number(after), 0, t);
   saveTabs(); renderTabs();
 }
-function closeTab(key, quiet){
-  tabs = tabs.filter(t => t.key !== key); cacheDel(key);
-  try { ['pts:', 'img:', 'ic:'].forEach(p => localStorage.removeItem(p + key)); } catch(e){}
-  saveTabs(); if(quiet) return;
-  renderTabs();
-  if(S && S.key === key){ const n = tabs.slice().sort((a, b) => b.used - a.used)[0]; location.hash = n ? n.key : 'map'; }
-}
-function renderTabs(){
-  document.body.classList.toggle('tabs', tabs.length > 0);
-  const cur = S && S.key;
-  $('tabs').innerHTML = tabs.map(t => `<div class="tab" role="tab" aria-selected="${t.key === cur}" data-k="${esc(t.key)}">` +
-    `<button class="t" title="${esc(t.name)} · ${esc(t.size || '')}${t.spot ? ', saved canyon' : t.cached ? ', saved in this browser' : ', downloads again when opened'}. Double-click to rename.">${esc(t.name)}<small>${esc(t.size || '')}</small></button>` +
-    `<button class="x" aria-label="Close ${esc(t.name)}" title="Close: forgets this area and its points">×</button></div>`).join('');
-}
-$('tabs').onclick = e => {
-  const tb = e.target.closest('.tab'); if(!tb || e.target.closest('input')) return;
-  if(e.target.closest('.x')) closeTab(tb.dataset.k); else location.hash = tb.dataset.k;
+const strip = $('tabs');
+strip.onclick = e => {
+  const el = e.target.closest('.tab'); if(!el) return;
+  const t = tabFor(el.dataset.k);
+  if(e.target.closest('.x')) closeTab(t);
+  else if(e.target.closest('.t')) location.hash = t.key;
 };
-$('tabs').addEventListener('wheel', e => { const t = $('tabs'); if(t.scrollWidth > t.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)){ t.scrollLeft += e.deltaY; e.preventDefault(); } }, {passive: false});   // wheel scrolls the tab row
-$('tabs').ondblclick = e => {                     // rename a tab
-  const b = e.target.closest('.t'); if(!b) return;
-  const t = tabs.find(t => t.key === b.closest('.tab').dataset.k); if(!t) return;
-  const inp = document.createElement('input'); inp.value = t.name; inp.setAttribute('aria-label', 'Tab name');
-  b.replaceWith(inp); inp.focus(); inp.select();
-  let fin = false;
-  const done = ok => { if(fin) return; fin = true;
-    if(ok && inp.value.trim()){ t.name = inp.value.trim().slice(0, 60); t.custom = true; saveTabs();
-      if(S && S.key === t.key){ S.name = t.name; if(!t.spot) setPick('live', t.name); readout(); } }
-    renderTabs(); };
-  inp.onkeydown = ev => { ev.stopPropagation(); if(ev.key === 'Enter') done(true); else if(ev.key === 'Escape') done(false); };
-  inp.onblur = () => done(true);
+strip.ondblclick = e => {
+  if(e.target.closest('.t')) editView(tabFor(e.target.closest('.tab').dataset.k), 'rename');
 };
-function savePts(){                               // points stay with their area, so a tab reopens with your line
-  if(!S || !S.key || dragI >= 0) return;
-  store('pts:' + S.key, JSON.stringify(pts.map(p => [+p[0].toFixed(2), +p[1].toFixed(2), +(p[2] + S.zmin).toFixed(2)])));   // small: save at once
+strip.addEventListener('wheel', e => {
+  if(strip.scrollWidth > strip.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)){
+    strip.scrollLeft += e.deltaY; e.preventDefault();
+  }
+}, {passive:false});
+
+// Keep touch swiping on the labels. The grip also works with a finger or pen.
+strip.onpointerdown = e => {
+  const el = e.target.closest('.tab');
+  if(!el || e.button !== 0 || !e.isPrimary || e.target.closest('.x') ||
+     (e.pointerType !== 'mouse' && !e.target.closest('.grip'))) return;
+  let target, after, dragging = false, frame, x = e.clientX;
+  const bounds = strip.getBoundingClientRect();
+  function preview(){
+    const speed = x < bounds.left + 24 ? -9 : x > bounds.right - 24 ? 9 : 0;
+    if(speed) strip.scrollLeft += speed;
+    const lastTab = strip.lastElementChild;
+    const hit = lastTab && x >= lastTab.getBoundingClientRect().right ? lastTab :
+      document.elementFromPoint(Math.min(bounds.right - 2, Math.max(bounds.left + 2, x)), bounds.bottom - 16)?.closest('.tab');
+    if(hit){
+      target?.classList.remove('before','after');
+      target = hit;
+      const r = hit.getBoundingClientRect();
+      after = x > r.left + r.width/2;
+      if(hit !== el) hit.classList.add(after ? 'after' : 'before');
+    }
+    if(dragging) frame = requestAnimationFrame(preview);
+  }
+  el.onpointermove = ev => {
+    x = ev.clientX;
+    if(!dragging && Math.abs(x - e.clientX) > 5){
+      dragging = true; el.classList.add('dragging'); preview();
+    }
+  };
+  function finish(ev){
+    el.onpointermove = el.onpointerup = el.onpointercancel = el.onlostpointercapture = null;
+    if(!dragging) return;
+    cancelAnimationFrame(frame);
+    dragging = false; x = ev.clientX; preview();
+    el.classList.remove('dragging'); target?.classList.remove('before','after');
+    if(ev.type !== 'pointerup') return;
+    el.onclick = event => event.stopPropagation();
+    setTimeout(() => el.onclick = null, 0);
+    if(target) moveTab(tabFor(el.dataset.k), tabFor(target.dataset.k), after);
+  }
+  el.onpointerup = el.onpointercancel = el.onlostpointercapture = finish;
+  e.target.setPointerCapture(e.pointerId);
+};
+const icons = {
+  rename:'M4 16 16 4l4 4-12 12H4z M13 7l4 4',
+  up:'m5 14 7-7 7 7', down:'m5 10 7 7 7-7',
+  remove:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  restore:'M4 11a8 8 0 1 1 2 7M4 4v7h7'
+};
+function renderList(){
+  const query = $('findTab').value.trim().toLowerCase();
+  const rows = [];
+  tabs.forEach((t,i) => {
+    const coords = areaOf(t.key).match(/^at=([^,]+,[^,]+)/)?.[1] || '';
+    if(![t.name,coords,coords.replace(',',', ')].some(v => v.toLowerCase().includes(query))) return;
+    const action = (id,label,disabled=false) => `<button data-action="${id}" title="${label}" aria-label="${label} ${esc(t.name)}" ${disabled?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[id]}"/></svg></button>`;
+    rows.push(`<div class="viewRow ${t === currentTab() && !t.closed ? 'current' : ''}" data-i="${i}">
+      <button class="rowName" data-action="open">${star(t)}${esc(t.name)}
+      <small>${t.closed?'Saved':t.saved?'Open · Saved':'Open'} · ${esc(t.size || '')}</small></button>
+      ${t.saved && !t.closed ? action('restore','Restore saved view') : ''}
+      ${action('rename','Rename')}${action('up','Move up',!i)}${action('down','Move down',i===tabs.length-1)}
+      ${t.saved ? action('remove','Delete saved view') : ''}
+    </div>`);
+  });
+  $('viewList').innerHTML = rows.join('') || '<p>No matching tabs</p>';
 }
-function loadPts(d){
-  try { return (JSON.parse(store('pts:' + d.key) || '[]') || []).filter(p => p[0] >= 0 && p[1] >= 0 && p[0] <= d.W * d.d && p[1] <= d.H * d.d).map(p => [p[0], p[1], p[2] - d.zmin]); }
-  catch(e){ return []; }
+$('allTabs').onclick = () => {
+  $('findTab').value = ''; renderList(); $('library').showModal(); $('viewList').scrollTop = 0;
+};
+$('findTab').oninput = renderList;
+$('findTab').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('viewList').querySelector('.rowName')?.click(); } };
+$('viewList').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const i = +b.closest('.viewRow').dataset.i, t = tabs[i], action = b.dataset.action;
+  if(action === 'open'){ $('library').close(); location.hash = t.key; }
+  else if(action === 'up' || action === 'down'){
+    const j = i + (action === 'up' ? -1 : 1);
+    moveTab(t, tabs[j], j > i);
+    $('viewList').querySelector(`[data-i="${j}"] [data-action="${action}"]`)?.focus();
+  } else editView(t, action);
+};
+for(const dialog of [$('library'),$('viewDialog')]){
+  dialog.querySelector('[data-dismiss]').onclick = () => dialog.close();
+  dialog.onclick = e => {
+    const r = dialog.getBoundingClientRect();
+    if(e.target === dialog && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) dialog.close();
+  };
 }
+function editView(t, action){
+  if(!t) return;
+  const dialog = $('viewDialog'), field = $('viewField'), extra = $('viewExtra');
+  const sharing = action === 'share', saving = action === 'save';
+  const pose = saving || sharing ? captureView() : null;
+  const text = {
+    save:['Save view','Keep this camera angle, surface and measurements in this browser. Reopen the saved view from All tabs.',t.saved?'Update saved view':'Save view'],
+    rename:['Rename tab','Choose a name for this tab.','Rename'],
+    remove:['Delete saved view?',`“${t.name}” and its points will be removed from this browser.`,'Delete'],
+    restore:['Restore saved view?',`Return “${t.name}” to the saved camera and points? This replaces changes since the last save.`,'Restore'],
+    share:['Share view','Anyone with the link can see the name, location, outline, camera, surface and measurement points. Later edits stay private.','Copy link']
+  }[action];
+  $('viewTitle').textContent = text[0]; $('viewHelp').textContent = text[1];
+  $('viewSubmit').textContent = text[2];
+  field.hidden = action === 'remove' || action === 'restore';
+  field.readOnly = sharing; field.required = !field.hidden && !sharing;
+  field.maxLength = sharing ? 1000000 : 80;
+  field.setAttribute('aria-label',sharing?'View link':'Tab name');
+  field.value = t.name;
+  if(sharing){
+    const data = JSON.stringify({v:1,name:t.name,...pose});
+    if(data.length > 250000 || pose.points.length > 3000) return notifyView('Too many points for a view link. Save the view locally instead.');
+    const url = new URL(location.href);
+    url.hash = areaOf(t.key) + '&view=' + encodeURIComponent(data);
+    field.value = url.href;
+    if(field.value.length > 8000) $('viewHelp').textContent += ' This long link may be cut off by messaging apps.';
+  }
+  extra.hidden = !saving || !t.saved; extra.textContent = 'Save as new';
+  extra.onclick = () => {
+    if(!field.value.trim()) return field.focus();
+    const copy = {...t, key:newKey(areaOf(t.key)), name:field.value.trim(), custom:true, saved:pose, pose, closed:true};
+    tabs.splice(tabs.indexOf(t)+1,0,copy);
+    dialog.close(); renderTabs();
+    if(saveTabs()) notifyView('New view saved in All tabs');
+  };
+  $('viewForm').onsubmit = async e => {
+    e.preventDefault();
+    if(sharing){
+      try { await navigator.clipboard.writeText(field.value); dialog.close(); notifyView('View link copied'); }
+      catch { field.select(); $('viewHelp').textContent = 'Copy the selected link manually.'; }
+      return;
+    }
+    if(!field.hidden && !field.value.trim()) return field.select();
+    dialog.close();
+    if(action === 'remove'){ closeTab(t,true); if(!tabs.length) $('library').close(); return; }
+    if(action === 'restore'){
+      $('library').close();
+      t.pose = t.saved;
+      if(t === currentTab()) S.ready = false;
+      saveTabs();
+      if(location.hash.slice(1) === t.key) window.dispatchEvent(new Event('hashchange'));
+      else location.hash = t.key;
+      return;
+    }
+    t.custom = true; t.name = field.value.trim();
+    if(saving) t.saved = t.pose = pose;
+    if(t === currentTab()){
+      S.name = t.name; if(!t.spot) setPick('live', t.name); readout();
+    }
+    renderTabs();
+    if(saveTabs() && saving) notifyView('View saved in this browser');
+  };
+  dialog.showModal(); if(!field.hidden){ field.focus(); field.select(); }
+}
+$('saveView').onclick = () => editView(currentTab(),'save');
+$('shareView').onclick = () => editView(currentTab(),'share');
 renderTabs();
 
 // ---------- start ----------
@@ -2274,23 +2630,39 @@ fetch('spots.json').then(r => r.json()).then(list => {
   const step = k => { const i = list.findIndex(s => s.id === $('pick').value); location.hash = list[(i + k + list.length) % list.length].id; };
   $('pick').onchange = () => location.hash = $('pick').value;
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-  if(!list.length) $('nav').style.visibility = 'hidden';   // map-only edition: no saved canyons
-  let shown = '';
+  $('nav').hidden = !list.length;   // map-only edition: no saved canyons
   const go = () => {
-    const raw = location.hash.slice(1), parts = raw.split('&'), h = decodeURIComponent(parts[0]);
-    const prm = k => { const q = parts.find(x => x.startsWith(k + '=')); return q ? decodeURIComponent(q.slice(k.length + 1)) : ''; };
-    if(!h && tabs.length){ location.hash = tabs.slice().sort((a, b) => b.used - a.used)[0].key; return; }   // back where you left off
-    if(h === 'map' || (!h && !spots.length)){ showMap(true); return; }
+    rememberView();
+    const raw = location.hash.slice(1), parts = raw.split('&');
+    const decode = s => { try { return decodeURIComponent(s); } catch { return ''; } };
+    const h = decode(parts[0]);
+    const prm = k => { const q = parts.find(x => x.startsWith(k + '=')); return q ? decode(q.slice(k.length + 1)) : ''; };
+    if(!h && mostRecent()){ location.hash = mostRecent().key; return; }
+    if(h === 'map' || (!h && !spots.length)){
+      ++loadTok; showMap(true); renderTabs(); return;
+    }
     showMap(false);
-    const key = decodeURIComponent(raw);
-    if(key === shown && S) return;               // back from the map to the same square: nothing to reload
-    shown = key;
+    if(S?.ready && S.tabKey === raw){
+      ++loadTok; load.style.display = 'none'; renderTabs(true); return;
+    }
+    const request = {suffix:tabFor(raw) ? raw.slice(areaOf(raw).length) : ''};
+    if(parts.some(p => p.startsWith('view='))){
+      try {
+        request.shared = readShared(prm('view'));
+        request.suffix = newKey('');
+      } catch {
+        notifyView('This shared view is invalid or incomplete.');
+        location.hash = 'map'; return;
+      }
+    }
+    $('viewActions').hidden = true;
     const at = h.match(/^at=(-?[\d.]+),(-?[\d.]+)(?:,(\d+)(?:x(\d+))?(?:@([\d.]+))?)?/), cl = v => Math.min(30000, Math.max(100, v));
     if(!at && !spots.length){ location.hash = 'map'; return; }
     let shp = null;
     try { const sh = prm('shape'); if(sh){ shp = {name: prm('name'), rings: sh.split(',').map(decRing).filter(r => r.length >= 3)}; if(!shp.rings.length) shp = null; } } catch(e){ shp = null; }
-    const p = at ? openLive(+at[1], +at[2], cl(+(at[3] || 600)), cl(+(at[4] || at[3] || 600)), Math.max(0, +(at[5] || 0)), shp) : openSpot(h);
-    p.catch(e => { shown = ''; load.style.display = ''; load.textContent = 'Could not load: ' + e.message; });
+    const p = at ? openLive(+at[1], +at[2], cl(+(at[3] || 600)), cl(+(at[4] || at[3] || 600)), Math.max(0, +(at[5] || 0)), shp, request) : openSpot(h, request);
+    const tok = loadTok;
+    p.catch(e => { if(stale(tok)) return; load.style.display = ''; load.textContent = 'Could not load: ' + e.message; });
   };
   addEventListener('hashchange', go); go();
 }).catch(e => load.textContent = 'Could not load the area list: ' + e.message);

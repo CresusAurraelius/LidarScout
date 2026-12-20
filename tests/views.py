@@ -1,0 +1,137 @@
+"""Run python tests/views.py with Playwright and Chromium installed.
+
+Use the real app and its pinned CDN scripts. Intercept terrain and imagery
+requests so the test doesn't depend on USGS availability or live data.
+"""
+import array
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+import shutil
+from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.request import urlopen
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = "http://localhost/LidarScout/"
+AREA = "at=36.200000,-112.200000,200x200@5"
+NAME = "Ridge & trail #1 · 東京"
+
+
+@lru_cache
+def script(url):
+    with urlopen(url, timeout=25) as response:
+        return response.read()
+
+
+def serve(route):
+    url = route.request.url
+    if url == URL:
+        return route.fulfill(path=ROOT / "index.html")
+    if url == URL + "spots.json":
+        return route.fulfill(json=[])
+    parts = urlsplit(url)
+    if parts.hostname in ("cdn.jsdelivr.net", "cdnjs.cloudflare.com") and parts.path.endswith(".js"):
+        return route.fulfill(body=script(url), content_type="application/javascript")
+    headers = {"Access-Control-Allow-Origin": "*"}
+    if parts.hostname == "elevation.nationalmap.gov" and parts.path.endswith("/exportImage"):
+        w, h = map(int, parse_qs(parts.query)["size"][0].split(","))
+        grid = array.array("f", (1000 + 10*math.cos(x/20) + 10*math.sin(y/35)
+                                 for y in range(h) for x in range(w)))
+        return route.fulfill(body=grid.tobytes(), headers=headers)
+    if parts.hostname.endswith(".nationalmap.gov"):
+        return route.fulfill(json={"features": [], "count": 0}, headers=headers)
+    return route.abort()
+
+
+def library(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('tabs'))")
+
+
+def share(page):
+    page.click("#shareView")
+    link = page.input_value("#viewField")
+    page.click("#viewSubmit")
+    assert page.evaluate("navigator.clipboard.readText()") == link
+    return link, json.loads(unquote(link.split("&view=")[1]))
+
+
+def check(browser):
+    errors = []
+
+    def new_context(width):
+        ctx = browser.new_context(viewport={"width": width, "height": 800},
+                                  device_scale_factor=0.5, has_touch=width < 500,
+                                  permissions=["clipboard-read", "clipboard-write"])
+        ctx.route("**/*", serve)
+        ctx.on("page", lambda p: p.on("pageerror", lambda error: errors.append(str(error))))
+        return ctx
+
+    context = new_context(1200)
+    page = context.new_page()
+    page.goto(URL + "#map")
+    # Existing users have one key per area and a separate list of points.
+    page.evaluate("""area => {
+      localStorage.setItem('tabs', JSON.stringify(Array.from({length: 75}, (_, i) => ({
+        key: 'at=35.' + String(i).padStart(6, '0') + ',-112.200000,200x200@5',
+        name: 'Test ' + i, custom: true, used: i, size: '200 m'
+      }))));
+      localStorage.setItem('pts:' + area, '[[50,50,1000],[80,90,1001]]');
+    }""", AREA)
+    page.reload()
+    page.goto(URL + "#" + AREA)
+    page.wait_for_selector("#viewActions:visible")
+    assert len(library(page)) == 76
+    page.click("#mElev")
+    page.click("#bCont")
+    page.click("#saveView")
+    page.fill("#viewField", NAME)
+    page.click("#viewSubmit")
+    link, view = share(page)
+    assert view["name"] == NAME and view["contours"] and view["surface"] == "elev"
+    assert view["points"] == [[50, 50, 1000], [80, 90, 1001]]
+
+    page.click("#bClear")
+    page.click(".tab[aria-selected=true] .x")
+    page.wait_for_selector(".tab[aria-selected=true]")
+    page.click("#allTabs")
+    page.fill("#findTab", "Ridge")
+    page.keyboard.press("Enter")
+    expect(page.locator("#library")).not_to_be_visible()
+    expect(page.locator("#read h2")).to_have_text(NAME, timeout=15000)
+    assert share(page)[1] == view
+
+    recipient = new_context(390).new_page()
+    recipient.goto(link)
+    recipient.wait_for_selector("#viewActions:visible")
+    assert share(recipient)[1] == view
+    recipient.reload()
+    recipient.wait_for_selector("#viewActions:visible")
+    assert len(library(recipient)) == 1
+    recipient.context.close()
+
+    other = context.new_page()
+    other.goto(link)
+    other.wait_for_selector("#viewActions:visible")
+    expect(page.locator("#tabCount")).to_have_text("77", timeout=15000)
+    other.close()
+    page.click("#bClear")
+    page.reload()
+    page.wait_for_selector("#viewActions:visible")
+    entries = library(page)
+    assert len(entries) == 77
+    assert entries[-1]["pose"]["points"] == view["points"]
+    assert entries[-2]["pose"]["points"] == []
+    assert entries[-2]["saved"]["points"] == view["points"]
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
+                                     args=["--enable-unsafe-swiftshader"])
+        check(browser)
+        browser.close()
+        print("3D view checks passed")
