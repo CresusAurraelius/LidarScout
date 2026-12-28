@@ -19,12 +19,13 @@
 <header>
   <a id="back" href="index.html" title="Back to Lidar Scout">‹ Scout</a>
   <canvas id="tape" aria-hidden="true"></canvas>
-  <div id="head" role="status"></div>
+  <div><div id="head" role="status"></div><div id="lens" title="Zoom, as the full-frame lens that sees the same angle corner to corner"></div></div>
 </header>
 <div id="chip" role="status"></div>
 <div id="msg" role="status" hidden></div>
 
 <div id="marks" aria-hidden="true"></div>
+<div id="cross" aria-hidden="true"></div>
 <div id="meas" class="panel" role="status" hidden>
   <button class="x" id="mClear" aria-label="Clear the measurement">×</button>
   <dl><dt>Distance</dt><dd id="mDist"></dd><dt>Elevation</dt><dd id="mElev"></dd></dl>
@@ -70,7 +71,7 @@
   <div class="line only-ar" id="fRow"><label for="fill">Terrain</label><input id="fill" type="range" min="0" max="100" value="12"><output id="fOut"></output></div>
   <div class="btns">
     <button data-open="map">Map</button><button data-open="photo">Surface</button><button data-open="route">Routes</button>
-    <button id="bFly" aria-pressed="false" title="Fly with W A S D and Space, click two spots to measure (F)">Free move</button>
+    <button id="bFly" aria-pressed="false" title="Fly with the mouse, W A S D and Space, click two spots to measure (F)">Free move</button>
     <button id="bMotion" aria-pressed="false" title="Look around by turning the phone">Motion</button>
     <button id="bNorth" class="only-ar">Reset north</button>
     <button id="bAR" class="primary" aria-pressed="false">AR</button>

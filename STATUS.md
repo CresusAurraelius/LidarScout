@@ -4,7 +4,7 @@
 
 ## Works now
 - Lidar Scout (`index.html`): features are in `README.md`.
-- Ridgeline (`ridgeline.html`): opens as shaded topo with 1 m contours. 1 m lidar streams in around you as you move, with a slider for how far out (to 2 km on a computer, 1 km on a phone). Free move (W A S D, Space up, drag with either button) with two-click measuring, photos that follow you, routes, summit names, line-of-sight check, phone AR, spots kept for no signal.
+- Ridgeline (`ridgeline.html`): opens as shaded topo with 1 m contours. 1 m lidar streams in around you as you move, with a slider for how far out (to 2 km on a computer, 1 km on a phone). Free move (mouse steers, W A S D, Space up, Tab swaps to the cursor for menus) with two-click measuring, zoom shown as a full-frame focal length, photos that follow you, routes, summit names, line-of-sight check, phone AR, spots kept for no signal.
 
 ## Next
 1. Ben: try AR on the phone outdoors. Check how well ridges line up, how smooth it is, and the default camera zoom (`LONG_FOV` in `js/ridge/ar.js`).

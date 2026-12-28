@@ -12,6 +12,8 @@ header>*{pointer-events:auto}
 #back{color:var(--ink);text-decoration:none;font:600 16px "Barlow Semi Condensed",sans-serif;padding:10px 6px 10px 0}
 #tape{width:100%;max-width:560px;height:30px;justify-self:center;pointer-events:none}
 #head{font:600 17px "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums;min-width:62px;text-align:right}
+#lens{font:600 15px/1.1 "Barlow Semi Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+#head,#lens{text-shadow:0 1px 3px #000,0 0 8px #000a}
 #chip{position:fixed;top:calc(56px + var(--safeT));right:12px;max-width:min(330px,70vw);text-align:right;font-size:13px;line-height:1.35;color:var(--ink);text-shadow:0 1px 3px #000,0 0 8px #000a;pointer-events:none}
 #chip b{font-weight:600}#chip .warn{color:#ffc48e}
 #msg{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);max-width:min(420px,86vw);text-align:center;padding:12px 18px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
@@ -40,6 +42,8 @@ body.ar #bMotion,body.ar [data-open=photo]{display:none}
 #bMotion,#bAR{display:none}
 @media(pointer:coarse){#bMotion,#bAR{display:inline-flex}#bFly{display:none}}
 body.fly #gl{cursor:crosshair}
+#cross{display:none;position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);background:linear-gradient(#fff,#fff) 50%/2px 100% no-repeat,linear-gradient(#fff,#fff) 50%/100% 2px no-repeat}
+body.steer #cross{display:block}
 #meas{left:12px;top:calc(60px + var(--safeT));min-width:270px;padding:12px 50px 10px 14px}
 #meas dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;align-items:baseline}
 #meas dt{color:var(--mute)}#meas dd{margin:0;font:600 19px "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}

@@ -277,7 +277,25 @@ def check(browser):
     # free move: fly up and forward, measure between two clicks, come back down
     page.evaluate(f"standAt({LAT}, {LON}, {{heading: 90, pitch: 20}})")
     settle(page)
-    page.evaluate("Fly.start()")
+    page.keyboard.press("f")               # the mouse steers at once; Tab gives the cursor back
+    page.wait_for_function("Fly.steering", timeout=WAIT)
+    y0, p0 = page.evaluate("[yaw, pitch]")
+    page.evaluate("canvas.onpointermove({movementX: 50, movementY: 20})")
+    y1, p1 = page.evaluate("[yaw, pitch]")
+    assert y1 > y0 and p1 < p0, "right turns right, down looks down"
+    page.keyboard.press("Tab")
+    page.wait_for_function("!Fly.steering && Fly.on", timeout=WAIT)
+    page.focus("#fine")
+    page.keyboard.press("Tab")
+    page.wait_for_function("Fly.steering", timeout=WAIT)
+    page.evaluate("pitch = -.6; aim(); render(); canvas.onpointerdown({button: 0})")
+    assert page.evaluate("Fly.pts.length") == 1, "a click measures at the crosshair"
+    page.evaluate("Fly.pts = []; Fly.draw(); yaw = %r; pitch = %r" % (y0, p0))
+    page.keyboard.press("Tab")
+    page.wait_for_function("!Fly.steering", timeout=WAIT)
+    mm = page.evaluate("[cam.fov = 2 * Math.atan(12 / 50) / DEG, cam.aspect = 1.5, lensMm()][2]")   # a 50 mm lens on a 3:2 frame
+    assert abs(mm - 50) < .1, mm
+    page.evaluate("resize(); setFov()")
     page.keyboard.down("w")
     page.keyboard.down(" ")
     page.wait_for_function("Fly.v.z > 5", timeout=WAIT)

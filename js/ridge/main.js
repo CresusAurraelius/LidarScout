@@ -133,6 +133,8 @@ function aim(){
   if(motion){ const q = Phone.attitude(turn); if(q){ if(cam.quaternion.angleTo(q) > .5) cam.quaternion.copy(q); else cam.quaternion.slerp(q, .45); if(cam.quaternion.angleTo(q) > 2e-4) redraw(); return; } }
   cam.quaternion.setFromEuler(euler.set(Math.PI / 2 + pitch, 0, -yaw, 'ZXY'));
 }
+const FRAME = 43.27;                             // mm across a full 36 x 24 mm frame, corner to corner
+const lensMm = () => FRAME / 2 / (Math.tan(cam.fov * DEG / 2) * Math.hypot(1, cam.aspect));     // same corner-to-corner angle as the screen
 function setFov(){ cam.fov = inAR ? Phone.verticalFov($('cam')) : mFov; }
 function zoom(f){
   if(inAR){ Phone.fov = Math.min(110, Math.max(20, Phone.fov * f)); store('longFov', Phone.fov.toFixed(1)); } else mFov = Math.min(95, Math.max(4, mFov * f));
@@ -140,20 +142,25 @@ function zoom(f){
 }
 const fingers = new Map(); let downAt = null, moved = 0, spread = 0;
 canvas.oncontextmenu = e => e.preventDefault();  // the right button looks around too
-canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch(x){} fingers.set(e.pointerId, [e.clientX, e.clientY]); if(fingers.size === 1){ downAt = e.button ? null : [e.clientX, e.clientY]; moved = 0; } else { downAt = null; spread = 0; } };
+canvas.onpointerdown = e => { if(Fly.steering){ if(!e.button) Fly.click(innerWidth / 2, innerHeight / 2); return; } try { canvas.setPointerCapture(e.pointerId); } catch(x){} fingers.set(e.pointerId, [e.clientX, e.clientY]); if(fingers.size === 1){ downAt = e.button ? null : [e.clientX, e.clientY]; moved = 0; } else { downAt = null; spread = 0; } };
 canvas.onpointermove = e => {
+  if(Fly.steering) return turnBy(e.movementX, e.movementY);
   const p = fingers.get(e.pointerId); if(!p) return;
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
   if(fingers.size === 2){ const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if(spread) zoom(spread / d); spread = d; return; }
   if(moved < 6) return;
-  const k = cam.fov * DEG / innerHeight;
-  if(motion){ if(Phone.align){ Phone.align(dx * k, dy * k); chip(); } }     // drag to line up with what you see
-  else { yaw -= dx * k / Math.max(.3, Math.cos(pitch)); pitch = Math.max(-1.5, Math.min(1.5, pitch + dy * k)); address(); }
+  if(motion){ const k = cam.fov * DEG / innerHeight; if(Phone.align){ Phone.align(dx * k, dy * k); chip(); } }     // drag to line up with what you see
+  else turnBy(-dx, -dy);                         // dragging pulls the scene along
   hideCard(); redraw();
 };
+function turnBy(dx, dy){                         // pixels right and down; slower when zoomed in
+  const k = cam.fov * DEG / innerHeight;
+  yaw += dx * k / Math.max(.3, Math.cos(pitch)); pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * k)); address(); redraw();
+}
 canvas.onpointerup = canvas.onpointercancel = e => { fingers.delete(e.pointerId); spread = 0; if(downAt && moved < 6 && e.type === 'pointerup') tap(e.clientX, e.clientY); downAt = null; };
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, {passive: false});
 addEventListener('keydown', e => {
+  if(e.code === 'Tab' && !e.altKey && !e.ctrlKey && Fly.key(e, true)) return e.preventDefault();
   if(/^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey || !here) return;
   if(Fly.key(e, true)) return e.preventDefault();
   if(e.code === 'KeyF' && !e.repeat) return Fly.on ? Fly.stop() : Fly.start();
@@ -220,7 +227,7 @@ function frame(){
   requestAnimationFrame(frame); if(Fly.on) Fly.step(performance.now());
   if(!dirty) return; dirty = false;
   placeCam(); aim(); setFov(); render(); drawNames(); Fly.place();
-  const h = heading(); drawTape(h); $('head').textContent = `${Math.round(h) % 360}° ${compassPt(h)}`;
+  const h = heading(); drawTape(h); $('head').textContent = `${Math.round(h) % 360}° ${compassPt(h)}`; $('lens').textContent = inAR ? '' : `${Math.round(lensMm())} mm`;
 }
 
 // ---------- tapping the ground ----------
@@ -279,7 +286,7 @@ $('fill').oninput = e => setFill(+e.target.value);
 function chip(){
   const t = [], need = here ? missing().filter(s => !layers.some(l => l.d === s.d)) : [];
   if(inAR || Phone.watch !== null){ const f = Phone.fix; t.push(f ? `GPS ±${ft(f.acc)}${f.acc > 20 ? ' <span class="warn">rough</span>' : ''}` : 'Waiting for GPS…'); }
-  if(Fly.on && layers.length) t.push(`Free move · ${ft(Fly.height())} above ground`);
+  if(Fly.on && layers.length) t.push(`Free move · ${ft(Fly.height())} above ground`, Fly.steering ? 'Tab for the menus' : 'Tab to steer with the mouse');
   if(motion) t.push(Phone.locked ? 'North: lined up by you' : Phone.compass === 'live' ? 'North: phone compass' : performance.now() - Phone.start > 3000 ? '<span class="warn">No compass. Drag to line up.</span>' : 'Finding north…');
   if(loadGround.busy && need.length) t.push(`${need.every(s => !s.tiles) ? 'Sharpening: waiting on USGS for' : 'Loading'} ${need.map(s => s.d + ' m').join(' and ')} terrain…`);
   else if(Lidar.on && !Lidar.idle()) t.push('Loading 1 m lidar…');

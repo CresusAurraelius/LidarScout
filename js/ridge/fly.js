@@ -1,4 +1,4 @@
-// ---------- free move: fly with W A S D, click two spots to measure ----------
+// ---------- free move: fly with W A S D and the mouse, click two spots to measure ----------
 const FLY_LIFT = 30;                            // metres above ground when you drop into a new place
 const FLY_SPEED = [30, 1500], FLY_SHIFT = 4;    // metres a second: slowest near the ground, fastest high up; Shift multiplies
 const FLY_REST = 500;                           // ms without moving before fine detail is fetched
@@ -10,17 +10,23 @@ const Fly = {
   start(){
     if(!here || !layers.length) return say('Pick a spot on the map first.');
     if(inAR) leaveAR(); if(motion) endMotion(); if(tab) openSheet(''); hideCard(); Phone.stopGps(); glide = null;
-    this.on = true; this.z = groundAt(layers, here.x, here.y) + opt.eye; this.keys.clear(); this.v.set(0, 0, 0); this.moving = false; this.restAt = 0; this.show();
-    say('<b>W A S D</b> to move where you’re looking, <b>Space</b> to go straight up, <b>Shift</b> for faster, drag to look.<br>Click two spots to measure between them.', 7000); redraw();
+    this.on = true; this.z = groundAt(layers, here.x, here.y) + opt.eye; this.keys.clear(); this.v.set(0, 0, 0); this.moving = false; this.restAt = 0; this.show(); this.steer(true);
+    say('<b>Mouse</b> to look, <b>W A S D</b> to move, <b>Space</b> to go straight up, <b>Shift</b> for faster.<br>Click two spots to measure between them.<br><b>Tab</b> switches between steering and the menus.', 7000); redraw();
   },
   stop(){                                        // back down to the ground right below
     if(!this.on) return;
-    this.on = false; this.keys.clear(); this.pts = []; this.draw(); this.show(); say('');
+    this.on = false; this.steer(false); this.keys.clear(); this.pts = []; this.draw(); this.show(); say('');
     glide = {x: cam.position.x, y: cam.position.y, z: cam.position.z, t: performance.now()};
     remesh(); if(missing().length) loadGround(false); address(); redraw();
   },
   show(){ $('bFly').setAttribute('aria-pressed', this.on); document.body.classList.toggle('fly', this.on); chip(); },
+  steering: false,                               // the mouse turns the view; the browser hides and holds the cursor
+  steer(on){
+    if(!on){ if(this.steering) document.exitPointerLock(); return; }
+    document.activeElement?.blur(); canvas.requestPointerLock?.()?.catch?.(() => {});      // a refusal also arrives as pointerlockerror
+  },
   key(e, down){                                  // true = used it
+    if(this.on && e.code === 'Tab'){ if(down && !e.repeat) this.steer(!this.steering); return true; }
     const k = {KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowDown: 's', Space: 'up', ShiftLeft: 'shift', ShiftRight: 'shift'}[e.code];
     if(!this.on || !k) return false;
     if(down) this.keys.add(k); else this.keys.delete(k);
@@ -92,4 +98,9 @@ const Fly = {
 scene3.add(Fly.group);
 $('bFly').onclick = e => { e.target.blur(); Fly.on ? Fly.stop() : Fly.start(); };
 $('mClear').onclick = () => { Fly.pts = []; Fly.draw(); };
+document.addEventListener('pointerlockchange', () => {
+  Fly.steering = document.pointerLockElement === canvas; if(Fly.steering && !Fly.on) return Fly.steer(false);
+  fingers.clear(); downAt = null; document.body.classList.toggle('steer', Fly.steering); chip();
+});
+document.addEventListener('pointerlockerror', () => { if(Fly.on) say('The browser is holding on to the cursor. Press <b>Tab</b> again in a second.', 3000); });
 addEventListener('keyup', e => { if(Fly.key(e, false)) e.preventDefault(); }); addEventListener('blur', () => Fly.keys.clear());
