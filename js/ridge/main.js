@@ -44,7 +44,8 @@ function moveTo(lat, lon){                      // GPS: small steps, no fuss
   if(stale()) loadGround(false);
 }
 const missing = () => SPECS.filter(s => !layers.some(l => l.d === s.d && centreOff(l, here.x, here.y) < s.half * MOVE_ON));
-const stale = () => missing().length > 0 && !loadGround.busy;
+const rough = () => SPECS.filter(s => layers.some(l => l.d === s.d && l.quick));   // first-look ground still to be replaced by USGS
+const stale = () => (missing().length > 0 || rough().length > 0) && !loadGround.busy;
 
 // ---------- loading ----------
 async function loadGround(newPlace, quick = false){   // quick: only the ground that arrives fast, for while you fly
@@ -70,6 +71,11 @@ async function loadGround(newPlace, quick = false){   // quick: only the ground 
     if(live()) chip();
   }));
   if(!live()) return;
+  if(!quick) for(const s of rough()){            // then the real thing for distant ground, one at a time so USGS keeps up
+    chip();
+    try { const l = await usgsLayer(specBox(u, x, y, s), () => !live()); if(!l || !live()) return; addLayer(l); remesh(); }
+    catch(e){ console.warn('distant ground', s.d, e); if(!live()) return; }
+  }
   loadGround.busy = loadGround.quick = false; loadGround.fails = fails; chip();
   if(!layers.length) return say(navigator.onLine ? 'The elevation services didn’t answer. Try again in a minute.' : 'No signal, and this spot isn’t kept on this device. Open it once at home to keep it.', 0);
   if(quick) return;
@@ -270,6 +276,7 @@ function chip(){
   if(Fly.on && layers.length) t.push(`Free move · ${ft(Fly.height())} above ground`);
   if(motion) t.push(Phone.locked ? 'North: lined up by you' : Phone.compass === 'live' ? 'North: phone compass' : performance.now() - Phone.start > 3000 ? '<span class="warn">No compass. Drag to line up.</span>' : 'Finding north…');
   if(loadGround.busy && need.length) t.push(`${need.every(s => !s.tiles) ? 'Sharpening: waiting on USGS for' : 'Loading'} ${need.map(s => s.d + ' m').join(' and ')} terrain…`);
+  else if(loadGround.busy && !loadGround.quick && rough().length) t.push('Sharpening distant ground…');
   else if(loadGround.fails) t.push('<span class="warn">Some elevation didn’t load; using coarser ground.</span>');
   if(res) t.push(`<b>${esc(res.label)}</b>${opt.cont && opt.cont < 5 && res.m > 3 ? ' <span class="warn">* fine contours are filled in</span>' : ''}`);
   if(!inAR && Photos.src !== 'none') t.push(Photos.busy ? 'Loading photo…' : esc(Photos.rings[1]?.label || Photos.rings[0]?.label || ''));
@@ -400,7 +407,7 @@ function fromAddress(){                          // #at=lat,lon,heading,pitch
 }
 addEventListener('hashchange', fromAddress);
 setCont(CONT.includes(opt.cont) ? opt.cont : 1); setFill(+(store('ridgeFill') ?? 12)); resize(); frame();
-Photos.src = PHOTO_SRC[store('ridgeSrc')] ? store('ridgeSrc') : 'none'; Photos.onChange();
+dropOldSpots(); Photos.src = PHOTO_SRC[store('ridgeSrc')] ? store('ridgeSrc') : 'none'; Photos.onChange();
 Routes.restore().finally(() => { if(!fromAddress()) openSheet('map'); });
 let offline = 'Getting this page ready to open without signal…';   // shown under the map
 const offlineNote = t => { offline = t; if(tab === 'map') renderKept(); };

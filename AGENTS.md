@@ -14,7 +14,7 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 - The plainest code that works. Named constants at the top of each section.
 - Keep the `// ---------- name ----------` section headers: the map depends on them.
 - **This repo is public.** Never commit secrets, or coordinates of dens, fossil sites or other private places, including in `spots.json`, tests and examples.
-- A push to `main` updates the live site once Pages is on. Use a branch unless told otherwise.
+- A push to `main` updates the live site. Use a branch unless told otherwise.
 
 ## Where to change what
 | To change | File | Search for |
@@ -54,9 +54,9 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 ## Run and check
 | To | Do |
 | --- | --- |
-| Run it | `python -m http.server 8000` in this folder, then open `http://localhost:8000` (opening the file directly fails: it fetches `spots.json`) |
+| Run it | `python -m http.server 8000` in this folder, then open `http://localhost:8000` (opening the file directly fails) |
 | Test tabs, saved views and sharing | `python tests/views.py` (needs Playwright and Chromium; USGS is faked) |
-| Test Ridgeline: terrain, photos, routes, AR maths, no signal | `python tests/ridgeline.py` (also needs NumPy and Pillow; every service is faked) |
+| Test Ridgeline | `python tests/ridgeline.py` (also needs NumPy and Pillow; services are faked) |
 | Make a one-file copy of `index.html` | `python tools/make_single_file.py` |
 | Check this guide | `python tools/check_agents.py` |
 
@@ -70,7 +70,7 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 - Camera, compass and GPS need https and a real phone. Tests fake them.
 - Saved tabs and share links already exist in the wild. Changes to their format must still read the old ones.
 - USGS and Esri time out now and then. Keep the retries.
-- The fast terrain tiles contain corrupt spikes; `despike` removes them.
+- Never read heights through a canvas: some browsers alter pixels (`pngHeights`).
 - The site address is hard-coded in `SITE`.
 
 ## Before you finish

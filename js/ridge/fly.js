@@ -55,7 +55,7 @@ const Fly = {
     if(resAt && Math.hypot(here.x - resAt[0], here.y - resAt[1]) > 1500) res = null;
     if(peaksAt && Math.hypot(here.x - peaksAt[0], here.y - peaksAt[1]) > 8000) peaks = [];
     remesh(); address(); chip();
-    const at = loadGround.at; if(missing().length && !(loadGround.busy && !loadGround.quick && at && Math.hypot(here.x - at[0], here.y - at[1]) < 250)) loadGround(false);
+    const at = loadGround.at; if((missing().length || rough().length) && !(loadGround.busy && !loadGround.quick && at && Math.hypot(here.x - at[0], here.y - at[1]) < 250)) loadGround(false);
     else if(here && Photos.src !== 'none') Photos.follow(u, here.x, here.y);
   },
 

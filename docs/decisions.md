@@ -12,3 +12,8 @@ Read only when you are about to change something listed here.
 ## 2026-12-27: the eye-level mesh is rings around you, not a square grid
 - **Why:** detail matches what the eye sees at each distance, there are no seams between grids, and ridge crests stay sharp. About 1 M points on a phone reach 13 miles.
 - **Cost:** the mesh is rebuilt after you move 12 m, in a worker.
+
+## 2026-12-27: distant ground is read from the PNG bytes, then replaced by USGS
+- **Why:** spikes covered distant ground in Ben's browser and nowhere in tests. Heights were read back through a canvas, and privacy-minded browsers change a few canvas pixels; one step of red is 256 m.
+- **Also:** the tiles themselves are about 3 m off in canyon country and hold a few corrupt points, so they are only the first look.
+- **Rejected:** filtering spikes. Checked against USGS in Utah, about 4 of 5 points it flagged were real buttes.

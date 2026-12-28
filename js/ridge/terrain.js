@@ -6,6 +6,7 @@ const SPECS = PHONE                             // cell size and half width in m
 const MESH = PHONE ? {nAz: 1536, grow: .011} : {nAz: 2560, grow: .0085};
 const MOVE_ON = .45;                            // fetch a new layer once you are this share of its half width from its middle
 const KEEP_SPOTS = 6;                           // newest spots kept in the browser
+const SPOT_V = 2;                               // spots kept by an older version are dropped: 1 could hold spiky ground
 const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 
 const centreOff = (l, x, y) => Math.max(Math.abs(x - l.L - l.nx * l.d / 2), Math.abs(y - l.B - l.ny * l.d / 2));
@@ -20,25 +21,32 @@ async function usgsLayer(sq, stop){
   if(!got.ok.some(v => v)) throw new Error('USGS has no elevation here');
   return {L: sq.L, B: sq.B, d: sq.d, nx: sq.nx, ny: sq.ny, z: got.z};
 }
-// Mapzen terrain tiles: the same USGS 10 m data in ready-made pieces, so they arrive in a second or two (zoom 14 is about 8 m, 12 about 30 m).
-// They hold some corrupt points, single pixels tens of metres too high (or low) that would stand up as spires. A point that
-// sticks out past everything in a circle around it, by more than that ground varies, is one; the circle is filled in from its edge.
-const SPIKE = 4;                                // metres
-function despike(z, W, H, R){
-  const ring = []; for(let a = 0; a < 24; a++) ring.push([Math.round(R * Math.sin(a * Math.PI / 12)), Math.round(R * Math.cos(a * Math.PI / 12))]);
-  const off = ring.map(([a, b]) => b * W + a); let n = 0;
-  for(let j = R; j < H - R; j++) for(let i = R; i < W - R; i++){
-    const k = j * W + i, v = z[k], up = v >= z[k - 1] && v >= z[k + 1] && v >= z[k - W] && v >= z[k + W], dn = v <= z[k - 1] && v <= z[k + 1] && v <= z[k - W] && v <= z[k + W];
-    if(!up && !dn || Math.abs(v - (z[k - R] + z[k + R] + z[k - R * W] + z[k + R * W]) / 4) < SPIKE) continue;
-    const q = off.map(o => z[k + o]).filter(h => h === h).sort((a, b) => a - b); if(q.length < 24) continue;
-    const slack = SPIKE + q[19] - q[4];
-    if(!(up && v > q[23] + slack || dn && v < q[0] - slack)) continue;
-    n++;
-    for(let b = 1 - R; b < R; b++) for(let a = 1 - R; a < R; a++) if(Math.hypot(a, b) < R - .5){
-      let s = 0, w = 0; ring.forEach(([c, d], m) => { const g = 1 / ((a - c) ** 2 + (b - d) ** 2 + .01); s += g * z[k + off[m]]; w += g; }); z[k + b * W + a] = s / w;
+// Mapzen terrain tiles arrive in a second or two (zoom 14 is about 8 m, 12 about 30 m), but are older and rougher than USGS
+// today: about 3 m off in canyon country, with a few corrupt points. They give the first look; USGS replaces them (rough()).
+// The heights are packed into picture colours, so one step of red is 256 m. Never read them back through a canvas: Brave and
+// strict Firefox change a few pixels there on purpose (against tracking), which grew spires all over. Decode the PNG here instead.
+async function pngHeights(buf){                 // 256 x 256, 8-bit RGB or RGBA, not interlaced
+  const u = new Uint8Array(buf), d = new DataView(buf), parts = []; let bpp = 3;
+  for(let p = 8; p < u.length;){
+    const len = d.getUint32(p), type = String.fromCharCode(...u.subarray(p + 4, p + 8));
+    if(type === 'IHDR'){ if(d.getUint32(p + 8) !== 256 || u[p + 16] !== 8 || u[p + 20] || ![2, 6].includes(u[p + 17])) throw new Error('unexpected terrain tile'); bpp = u[p + 17] === 6 ? 4 : 3; }
+    if(type === 'IDAT') parts.push(u.subarray(p + 8, p + 8 + len));
+    p += 12 + len;
+  }
+  const raw = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const W = 256 * bpp, o = new Uint8Array(W * 256), z = new Float32Array(65536);
+  if(raw.length < (W + 1) * 256) throw new Error('short terrain tile');
+  for(let r = 0; r < 256; r++){
+    const f = raw[r * (W + 1)];
+    for(let i = 0; i < W; i++){
+      const k = r * W + i, a = i < bpp ? 0 : o[k - bpp], b = r ? o[k - W] : 0, c = r && i >= bpp ? o[k - W - bpp] : 0; let g = 0;
+      if(f === 1) g = a; else if(f === 2) g = b; else if(f === 3) g = (a + b) >> 1;
+      else if(f === 4){ const e = a + b - c, x = Math.abs(e - a), y = Math.abs(e - b), q = Math.abs(e - c); g = x <= y && x <= q ? a : y <= q ? b : c; }
+      o[k] = raw[r * (W + 1) + 1 + i] + g;
     }
   }
-  return n;
+  for(let i = 0; i < 65536; i++) z[i] = o[i * bpp] * 256 + o[i * bpp + 1] + o[i * bpp + 2] / 256 - 32768;
+  return z;
 }
 async function tileLayer(sq, zoom, stop){
   const G = 24, N = 256 * 2 ** zoom, px = new Float64Array((G + 1) ** 2), py = new Float64Array((G + 1) ** 2);
@@ -53,16 +61,13 @@ async function tileLayer(sq, zoom, stop){
   await pool(list, 16, async ([a, b]) => {
     if(stop()) return;
     try {
-      const bm = await createImageBitmap(await retry(async () => (await getOK(`${TERRARIUM}/${zoom}/${a}/${b}.png`)).blob(), 3), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
-      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(bm, 0, 0);
-      const t = g.getImageData(0, 0, 256, 256).data;
-      for(let r = 0; r < 256; r++) for(let q = 0; q < 256; q++){ const i = (r * 256 + q) * 4; src[((b - y0) * 256 + r) * W + (a - x0) * 256 + q] = t[i] * 256 + t[i + 1] + t[i + 2] / 256 - 32768; }
+      const t = await pngHeights(await retry(async () => (await getOK(`${TERRARIUM}/${zoom}/${a}/${b}.png`)).arrayBuffer(), 3));
+      for(let r = 0; r < 256; r++) src.set(t.subarray(r * 256, r * 256 + 256), ((b - y0) * 256 + r) * W + (a - x0) * 256);
       ok++;
     } catch(e){}
   });
   if(stop()) return null;
   if(!ok) throw new Error('the terrain tiles did not answer');
-  const rows = src.length / W, R = zoom > 13 ? 6 : 4; for(let k = 0; k < 3 && despike(src, W, rows, R); k++);
   const z = new Float32Array(sq.nx * sq.ny), G1 = G + 1;
   for(let r = 0; r < sq.ny; r++){
     const v = (r + .5) / sq.ny * G, j = Math.min(G - 1, v | 0), b = v - j;
@@ -78,20 +83,21 @@ async function tileLayer(sq, zoom, stop){
 async function fetchLayer(u, x, y, spec, stop){
   const sq = specBox(u, x, y, spec);
   if(!spec.tiles) return usgsLayer(sq, stop);    // lidar detail near you: only USGS has it, and it can take half a minute
-  try { return await tileLayer(sq, spec.tiles, stop); } catch(e){ return usgsLayer(sq, stop); }
+  try { const l = await tileLayer(sq, spec.tiles, stop); if(l) l.quick = true; return l; } catch(e){ return usgsLayer(sq, stop); }
 }
 
 // Spots kept for no signal: {lat, lon, name, epsg, t, layers, photos, peaks}, listed in localStorage under "ridgeSpots".
-const spotList = () => { try { return JSON.parse(store('ridgeSpots') || '[]'); } catch(e){ return []; } };
+const spotsRaw = () => { try { return JSON.parse(store('ridgeSpots') || '[]'); } catch(e){ return []; } }, spotList = () => spotsRaw().filter(s => s.v === SPOT_V);
 async function keepSpot(p){
   const k = `g:${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
   if(!await cachePut(k, p)) return false;
   const mb = Math.round((p.layers.reduce((s, l) => s + l.z.byteLength, 0) + p.photos.reduce((s, f) => s + f.blob.size, 0)) / 1e6);
-  const L = spotList().filter(s => s.k !== k); L.unshift({k, lat: p.lat, lon: p.lon, name: p.name, t: p.t, mb});
+  const L = spotList().filter(s => s.k !== k); L.unshift({v: SPOT_V, k, lat: p.lat, lon: p.lon, name: p.name, t: p.t, mb});
   while(L.length > KEEP_SPOTS) dropSpot(L.pop().k);
   store('ridgeSpots', JSON.stringify(L)); return true;
 }
 function dropSpot(k){ idbDo('readwrite', s => s.delete(k)); store('ridgeSpots', JSON.stringify(spotList().filter(s => s.k !== k))); }
+function dropOldSpots(){ spotsRaw().filter(s => s.v !== SPOT_V).forEach(s => idbDo('readwrite', b => b.delete(s.k))); store('ridgeSpots', JSON.stringify(spotList())); }
 async function findSpot(lat, lon){              // a kept spot whose finest grid reaches here
   const off = s => Math.hypot((s.lat - lat) * 111000, (s.lon - lon) * 111000 * Math.cos(lat * Math.PI / 180));
   const s = spotList().filter(s => off(s) < SPECS[0].half * .7).sort((a, b) => off(a) - off(b))[0];

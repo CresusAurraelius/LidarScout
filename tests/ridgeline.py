@@ -68,14 +68,8 @@ def serve(route):
     if "3DEPElevation" in url and "/query" in url:                       # one 1 m survey over everything
         box = [[X0 - 9e4, Y0 - 9e4], [X0 - 9e4, Y0 + 9e4], [X0 + 9e4, Y0 + 9e4], [X0 + 9e4, Y0 - 9e4], [X0 - 9e4, Y0 - 9e4]]
         return route.fulfill(headers=CORS, json={"features": [{"attributes": {"Name": "Test", "LowPS": 1, "StartDate": 2020, "EndDate": 2020}, "geometry": {"rings": [box]}}]})
-    if "terrarium" in url:                # flat far ground at 2000 m, with corrupt points like the real tiles and one real butte
-        z = np.full((256, 256), 2000.0)
-        z[100, 60], z[100, 59], z[99, 60], z[30, 200] = 2090, 2040, 2045, 1930
-        rows, cols = np.mgrid[:256, :256]
-        z = np.maximum(z, 2100 - np.maximum(0, np.hypot(rows - 180, cols - 180) - 12) * 25) + 32768
-        out = io.BytesIO()
-        Image.fromarray(np.stack([z // 256, z % 256, np.zeros_like(z)], -1).astype("uint8")).save(out, "PNG")
-        return route.fulfill(body=out.getvalue(), content_type="image/png", headers=CORS)
+    if "terrarium" in url:                # the first look at far ground: flat, 2000 m
+        return route.fulfill(body=picture(256, 256, ((32768 + 2000) // 256, (32768 + 2000) % 256, 0)), content_type="image/png", headers=CORS)
     if "stac/v1/search" in url:
         ring = [[[LON - 2, LAT - 2], [LON - 2, LAT + 2], [LON + 2, LAT + 2], [LON + 2, LAT - 2], [LON - 2, LAT - 2]]]
         return route.fulfill(headers=CORS, json={"links": [], "features": [
@@ -114,6 +108,8 @@ def check(browser):
                                   geolocation={"latitude": LAT, "longitude": LON, "accuracy": 4},
                                   permissions=["geolocation", "camera", "accelerometer", "gyroscope", "magnetometer"])
     context.route("**/*", serve)
+    context.add_init_script("""{ const real = CanvasRenderingContext2D.prototype.getImageData;     // what Brave and strict Firefox do
+      CanvasRenderingContext2D.prototype.getImageData = function(...a){ const r = real.apply(this, a); for(let k = 0; k < 40; k++) r.data[(Math.random() * r.data.length / 4 | 0) * 4 + k % 3] ^= 1; return r; }; }""")
     page = context.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{URL}ridgeline.html#at={LAT},{LON},90,0")
@@ -127,12 +123,12 @@ def check(browser):
 
     page.wait_for_function("/,90,0$/.test(location.hash)")       # the address keeps the direction you asked for
 
-    # topo at 1 m is what opens; corrupt points are gone and the butte is not
+    # topo at 1 m is what opens; a browser that alters canvas pixels can't grow spikes
     assert page.evaluate("[Photos.src, groundMat.uniforms.cint.value, groundMat.uniforms.photo.value]") == ["none", 1, 0]
-    lo, hi, odd = page.evaluate("""() => { const z = layers.find(l => l.d === 10).z; let lo = 1e9, hi = 0, odd = 0;
-      for(const v of z){ lo = Math.min(lo, v); hi = Math.max(hi, v); } const L = layers.find(l => l.d === 10);
-      for(let i = 3; i < z.length - 3; i++) if(z[i] > 2005 && z[i - 3] < 2001 && z[i + 3] < 2001) odd++; return [lo, hi, odd]; }""")
-    assert lo > 1998 and 2099 < hi < 2101 and odd == 0, (lo, hi, odd)
+    lo, hi = page.evaluate(f"""async () => {{ const u = utmFor({LAT}, {LON}), [x, y] = u.fwd({LON}, {LAT});
+      const z = (await tileLayer(specBox(u, x, y, SPECS[2]), 14, () => false)).z; return [z.reduce((a, b) => Math.min(a, b)), z.reduce((a, b) => Math.max(a, b))]; }}""")
+    assert abs(lo - 2000) < .01 and abs(hi - 2000) < .01, (lo, hi)
+    assert page.evaluate("layers.every(l => !l.quick)")          # USGS has replaced the first look
 
     # contours
     page.evaluate("$('cStep').value = 1; $('cStep').oninput({target: $('cStep')})")
