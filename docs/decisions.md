@@ -3,6 +3,13 @@
 Newest first. One entry per decision: what, why, what was rejected.
 Read only when you are about to change something listed here.
 
+## 2026-12-27: 1 m lidar streams from USGS's own files, not the elevation service
+- **Why:** the elevation service takes 8 to 45 s per picture, so detail never kept up with free move. The 10 km files in USGS's open storage can be read in small blocks, each a fraction of a second.
+- **Checked:** within 1 cm of the service in Utah, about 6 cm (rms) in the Sandias. Detail stayed ahead at 145 mph.
+- **The file list can't be trusted:** it hangs, sometimes answers "nothing here" wrongly, and leaves out files that exist (the Sandia crest is one). So it is asked again, and every survey found next door is tried on the square itself.
+- **Two kinds of file:** most have a 6 m border. Those without one have their 4 m cells 2 m southwest of where the header says.
+- **Fallback:** the elevation service, wherever no file is found.
+
 ## 2026-12-27: Ridgeline is a second page here, not its own repo
 - **Why:** it needs the same elevation, photo, storage and KML code. The separate RidgeLine repo had copied the photo code and cut its retries on the way.
 - **How:** shared code moved out of `index.html` into `js/`, one copy for both pages. A separate page keeps the phone from loading the orbit view, and keeps Lidar Scout safe from Ridgeline changes.

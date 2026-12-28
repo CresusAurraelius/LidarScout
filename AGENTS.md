@@ -40,15 +40,16 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 | Startup and reading the web address | `index.html` | `// ---------- start -` |
 | Preset areas (empty list = map only) | `spots.json` | |
 | Ridgeline: layout and style | `ridgeline.html`, `css/ridgeline.css` | |
-| Ridgeline: heights, eye-level mesh, line of sight | `js/ridge/ground.js`, `js/ridge/mesh-worker.js` | |
-| Ridgeline: which grids to fetch, spots kept offline, summit names | `js/ridge/terrain.js` | |
-| Ridgeline: terrain shading, thick lines, drawing | `js/ridge/view.js` | |
-| Ridgeline: photos that follow you | `js/ridge/photos.js` | |
+| Ridgeline: heights, mesh, line of sight | `js/ridge/ground.js`, `js/ridge/mesh-worker.js` | |
+| Ridgeline: which grids to fetch, kept spots, summits | `js/ridge/terrain.js` | |
+| Ridgeline: lidar streaming | `js/ridge/lidar.js`, `js/ridge/lidar-worker.js` | |
+| Ridgeline: shading, thick lines, drawing | `js/ridge/view.js` | |
+| Ridgeline: photos | `js/ridge/photos.js` | |
 | Ridgeline: trails and hidden parts | `js/ridge/routes.js` | |
-| Ridgeline: compass, gyro, GPS, camera | `js/ridge/ar.js` | |
-| Ridgeline: standing, looking, tapping, panels, AR on/off | `js/ridge/main.js` | |
+| Ridgeline: compass, GPS, camera | `js/ridge/ar.js` | |
+| Ridgeline: looking, panels, AR on/off | `js/ridge/main.js` | |
 | Ridgeline: free move, measuring | `js/ridge/fly.js` | |
-| Ridgeline: opening with no signal | `ridgeline-sw.js` | |
+| Ridgeline: offline | `ridgeline-sw.js` | |
 | Browser tests | `tests/views.py`, `tests/ridgeline.py` | `def check(browser)` |
 
 ## Run and check

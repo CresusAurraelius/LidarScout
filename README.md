@@ -17,8 +17,9 @@ GitHub Pages URL: https://cresusaurraelius.github.io/LidarScout/
 `ridgeline.html` shows the same lidar from eye level. Open it from **Stand here** on the map or in a 3D view.
 
 - **Contours** slide from 1 m to 100 m and thin out with distance. An asterisk means the elevation there is coarser than the lines.
+- **1 m lidar** sets how far out the finest detail reaches. It loads around you as you move. Farther means more to download: about 13 MB at 0.62 mi, 27 MB at 1.24 mi.
 - **Drag** to look, **scroll or pinch** to zoom, **W A S D** to walk. Tap the ground for its distance, height and slope, then **Stand here** to go there.
-- **Free move** (or F) flies you around: W A S D goes where you're looking, Shift is faster. Click two spots to measure the straight-line distance and the height difference between them.
+- **Free move** (or F) flies you around: W A S D goes where you're looking, Space goes straight up, Shift is faster, and dragging with either mouse button looks around. Click two spots to measure the straight-line distance and the height difference between them.
 - It opens as shaded topo. **Surface** adds a photo: pick the source and date. Your choice follows you as you move.
 - **Routes** takes KMZ, KML or GPX. Parts hidden by terrain are dashed. Tap a trail to see what is in the way.
 - **AR** (phones) draws ridge outlines, contours, summits and routes over the camera. Drag to line the ridges up with the real ones, pinch if they are the wrong size. **Terrain** sets how solid the ground looks.

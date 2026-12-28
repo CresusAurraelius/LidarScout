@@ -3,14 +3,16 @@
 **Updated:** 2026-12-27
 
 ## Works now
-- Lidar Scout (`index.html`): features are in `README.md`. New: contour slider, 1 m to 500 m; "Stand here" opens Ridgeline.
-- Ridgeline (`ridgeline.html`): opens as shaded topo with 1 m contours, free move (W A S D) with two-click measuring, photos that follow you, routes with hidden parts dashed, summit names, line-of-sight check, phone AR, spots kept for no signal. It replaces the separate RidgeLine repo.
+- Lidar Scout (`index.html`): features are in `README.md`.
+- Ridgeline (`ridgeline.html`): opens as shaded topo with 1 m contours. 1 m lidar streams in around you as you move, with a slider for how far out (to 2 km on a computer, 1 km on a phone). Free move (W A S D, Space up, drag with either button) with two-click measuring, photos that follow you, routes, summit names, line-of-sight check, phone AR, spots kept for no signal.
 
 ## Next
-1. Live since 2026-12-27. Ben: try AR on the phone outdoors. Check how well ridges line up, how smooth it is, and the default camera zoom (`LONG_FOV` in `js/ridge/ar.js`).
-2. If it is slow on the phone: lower `MESH` and `SPECS` in `js/ridge/terrain.js`.
+1. Ben: try AR on the phone outdoors. Check how well ridges line up, how smooth it is, and the default camera zoom (`LONG_FOV` in `js/ridge/ar.js`).
+2. If it is slow on the phone: lower `FINE_START` in `js/ridge/lidar.js`, then `MESH` in `js/ridge/terrain.js`.
 
 ## Known problems
-- AR has only been tested with a simulated camera, compass and GPS.
+- AR and lidar streaming have not been tried on a real phone.
+- The first visit to an area can wait up to about 15 s for USGS's file list. It is then remembered for 30 days.
+- The 2 km setting uses several hundred MB of memory.
 - Photos still smear on steep ground close to you. Contours and shading carry it there.
 - `tests/views.py` covers tabs, saved views and sharing. Exports, KML upload and the imagery panel in Lidar Scout have no automated test.
