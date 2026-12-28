@@ -61,7 +61,8 @@ async function loadGround(newPlace){
   chip();
   if(newPlace && !fromKept){ peaks = []; res = null; }
   if(!peaks.length) fetchPeaks(lat, lon).then(p => { if(live() || !peaks.length){ peaks = p; placePeaks(); } }).catch(() => {});
-  if(!res) checkRes(boxAt(lat, lon, 400, 400, 2)).then(r => { if(live()){ res = r; chip(); contourLabel(); } }).catch(() => {});
+  const askRes = () => checkRes(boxAt(lat, lon, 400, 400, 2)).then(r => { if(live()){ res = r; chip(); contourLabel(); } }).catch(() => {});
+  const asked = res ? null : askRes();
   const photos = fromKept && !navigator.onLine ? null : newPlace && !fromKept ? Photos.show(u, x, y, Photos.src, Photos.pick?.id) : Photos.follow(u, x, y);
   await Promise.all(need.map(async s => {
     try { const l = await fetchLayer(u, x, y, s, () => !live()); if(!l || !live()) return; addLayer(l); say(''); remesh(); }
@@ -71,6 +72,7 @@ async function loadGround(newPlace){
   if(!live()) return;
   loadGround.busy = false; loadGround.fails = fails; chip();
   if(!layers.length) return say(navigator.onLine ? 'The elevation services didn’t answer. Try again in a minute.' : 'No signal, and this spot isn’t kept on this device. Open it once at home to keep it.', 0);
+  await asked; if(live() && !res) await askRes();   // the USGS catalogue often misses the first call
   await photos; if(live() && need.length && !fails && !Photos.busy) keepHere();
 }
 function addLayer(l){
