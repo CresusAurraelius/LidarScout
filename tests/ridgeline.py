@@ -104,7 +104,7 @@ def turn_phone(page, compass, beta, gyro_zero=123):
 
 def check(browser):
     errors = []
-    context = browser.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True,
+    context = browser.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True, service_workers="block",
                                   geolocation={"latitude": LAT, "longitude": LON, "accuracy": 4},
                                   permissions=["geolocation", "camera", "accelerometer", "gyroscope", "magnetometer"])
     context.route("**/*", serve)
@@ -118,6 +118,8 @@ def check(browser):
     assert abs(page.evaluate("heading()") - 90) < .1
     top = page.evaluate("Math.max(...Array.from({length: mesh.rows}, (_, j) => mesh.pos[(j * mesh.nAz + mesh.nAz / 4) * 3 + 2]))")
     assert abs(top - 2000 - RIDGE_H) < 4, top
+
+    page.wait_for_function("/,90,0$/.test(location.hash)")       # the address keeps the direction you asked for
 
     # contours down to 1 m
     page.evaluate("$('cStep').value = 1; $('cStep').oninput({target: $('cStep')})")

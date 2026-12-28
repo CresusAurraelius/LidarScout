@@ -161,7 +161,7 @@ function walk(m, az){                            // a few steps along a bearing 
 const heading = () => { cam.getWorldDirection(look); const up = Math.abs(look.z) > .97; return ((up ? yaw / DEG - conv : Math.atan2(look.x, look.y) / DEG - conv) % 360 + 360) % 360; };   // true
 let addrT; function address(){                   // keep the web address pointing at this view
   if(inAR) return; clearTimeout(addrT);
-  addrT = setTimeout(() => here && history.replaceState(null, '', `#at=${here.lat.toFixed(6)},${here.lon.toFixed(6)},${Math.round(heading())},${Math.round(pitch / DEG)}`), 400);
+  addrT = setTimeout(() => { if(!here || inAR) return; if(!motion) aim(); history.replaceState(null, '', `#at=${here.lat.toFixed(6)},${here.lon.toFixed(6)},${Math.round(heading())},${Math.round(pitch / DEG)}`); }, 400);
 }
 
 // ---------- each frame ----------
@@ -328,7 +328,7 @@ $('goGps').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => { say(''); go(p.coords.latitude, p.coords.longitude, {pitch: 0}); }, e => say(e.code === 1 ? 'Location is turned off for this page.' : 'No GPS fix. Try again outside.'), {enableHighAccuracy: true, timeout: 20000});
 };
 function renderKept(){
-  const L = spotList(); $('kept').innerHTML = L.length ? '<h2 style="margin-top:6px">On this device, no signal needed</h2>' + L.map((s, i) => `<div class="item"><button class="open" data-i="${i}">${esc(s.name)}</button><span style="flex:none;color:var(--mute)">${s.mb} MB</span><button data-x="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`).join('') : '<p>Every spot you open is kept on this device, newest ' + KEEP_SPOTS + ', so it works without signal later.</p>';
+  const L = spotList(); $('kept').innerHTML = L.length ? '<h2 style="margin-top:6px">On this device, no signal needed</h2>' + L.map((s, i) => `<div class="item"><button class="open" data-i="${i}">${esc(s.name)}</button><span style="flex:none;color:var(--mute)">${s.mb} MB</span><button data-x="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`).join('') : '<p>Every spot you open is kept on this device, newest ' + KEEP_SPOTS + ', so it works without signal later.</p>'; $('kept').insertAdjacentHTML('beforeend', `<p>${esc(offline)}</p>`);
   $('kept').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const s = L[b.dataset.i]; go(s.lat, s.lon, {pitch: 0}); });
   $('kept').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { dropSpot(L[b.dataset.x].k); renderKept(); });
 }
@@ -388,8 +388,12 @@ addEventListener('hashchange', fromAddress);
 setCont(CONT.includes(opt.cont) ? opt.cont : 5); setFill(+(store('ridgeFill') ?? 12)); resize(); frame();
 Photos.src = PHOTO_SRC[store('ridgeSrc')] ? store('ridgeSrc') : 'auto'; Photos.onChange();
 Routes.restore().finally(() => { if(!fromAddress()) openSheet('map'); });
-if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('ridgeline-sw.js', {scope: 'ridgeline.html'}).then(async () => {
+let offline = 'Getting this page ready to open without signal…';   // shown under the map
+const offlineNote = t => { offline = t; if(tab === 'map') renderKept(); };
+if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('ridgeline-sw.js', {scope: 'ridgeline.html'}).then(async () => {
   const box = await caches.open('ridgeline-shell');              // everything this page needs, ready for no signal
   const urls = [location.pathname, 'js/ridge/mesh-worker.js', 'ridgeline.webmanifest', ...[...document.scripts].map(s => s.src).filter(Boolean), ...[...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.href)];
-  await Promise.all(urls.map(v => box.add(new URL(v, location.href).href).catch(() => {})));
-}).catch(() => {});
+  const got = await Promise.all(urls.map(v => box.add(new URL(v, location.href).href).then(() => true, () => /fonts\./.test(v))));
+  offlineNote(got.every(Boolean) ? 'Ready: this page opens without signal on this device.' : 'Not ready for no signal yet. Reload once while you have a connection.');
+}).catch(e => { console.warn('offline', e); offlineNote('This browser can’t open the page without signal. Try Chrome or Safari.'); });
+else offline = 'This browser can’t open the page without signal.';

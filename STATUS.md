@@ -7,7 +7,7 @@
 - Ridgeline (`ridgeline.html`): eye-level view, contours 1 m to 100 m, nested photos that follow you, routes with hidden parts dashed, summit names, line-of-sight check, phone AR, spots kept for no signal. It replaces the separate RidgeLine repo.
 
 ## Next
-1. Ben: try AR on the phone outdoors. Check how well ridges line up, how smooth it is, and the default camera zoom (`LONG_FOV` in `js/ridge/ar.js`).
+1. Live since 2026-12-27. Ben: try AR on the phone outdoors. Check how well ridges line up, how smooth it is, and the default camera zoom (`LONG_FOV` in `js/ridge/ar.js`).
 2. If it is slow on the phone: lower `MESH` and `SPECS` in `js/ridge/terrain.js`.
 
 ## Known problems
