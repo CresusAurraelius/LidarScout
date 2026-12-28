@@ -7,6 +7,7 @@ const CLIP_STEP = 64;                           // cells the window slides at a 
 const AT_ONCE = PHONE ? 4 : 6, HOLD = PHONE ? 30 : 140;     // downloads at a time; unpacked blocks kept for reuse (1 MB each)
 const CELL = 10000, NAMES_DAYS = 30, EMPTY = -9999;
 const TNM = 'https://tnmaccess.nationalmap.gov/api/v1/products';
+const ASK_AT = [0, 1500, 4000, 8000], ASK_LONGEST = 15000, EMPTIES = 3;     // the list sometimes hangs or wrongly says "nothing here": ask again at these times (ms), believe the third "nothing"
 
 const Lidar = {
   on: false, u: null, reach: FINE_STEPS.includes(+store('ridgeFine')) ? +store('ridgeFine') : FINE_START, clips: [], cells: new Map(), state: new Map(), kept: new Map(),
@@ -19,18 +20,30 @@ const Lidar = {
       c.ready = this.look(u, ix, iy, key).then(f => { c.files = f; return f; }, e => { console.warn('lidar list', e); setTimeout(() => this.cells.delete(key), 30000); return c.files = []; }); }
     return c;
   },
+  list(bbox){                                    // first real answer wins
+    const url = `${TNM}?${qs({datasets: 'Digital Elevation Model (DEM) 1 meter', bbox: bbox.map(v => v.toFixed(5)).join(','), max: 100})}`;
+    return new Promise((ok, no) => {
+      let over = false, empty = 0, left = ASK_AT.length;
+      const end = (f, v) => { over = true; f(v); };
+      for(const ms of ASK_AT) setTimeout(async () => {
+        if(over) return;
+        try { const {items} = await (await getOK(url, {signal: AbortSignal.timeout(ASK_LONGEST)})).json(); if(over) return; if(items?.length) return end(ok, items); if(items) empty++; } catch(e){ if(over) return; }
+        left--; if(empty >= EMPTIES) end(ok, []); else if(!left) end(no, new Error('no answer'));
+      }, ms);
+    });
+  },
   async look(u, ix, iy, key){
     const old = await cacheGet('files:' + key);
     let list = old && Date.now() - old.t < NAMES_DAYS * 864e5 ? old.list : null;
     if(!list){
       const c = [[.02, .02], [.98, .02], [.02, .98], [.98, .98]].map(([a, b]) => u.inv((ix + a) * CELL, (iy + b) * CELL)), lo = c.map(p => p[0]), la = c.map(p => p[1]);
-      const j = await jget(`${TNM}?${qs({datasets: 'Digital Elevation Model (DEM) 1 meter', bbox: [Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)].map(v => v.toFixed(5)).join(','), max: 100})}`);
-      if(!Array.isArray(j.items)) throw new Error('no list');
-      list = j.items.filter(i => { const m = /x(\d+)y(\d+)_/i.exec(i.downloadURL || ''); return m && +m[1] === ix && +m[2] === iy + 1 && /\.tif$/i.test(i.downloadURL); })
+      const items = await this.list([Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)]);
+      list = items.filter(i => { const m = /x(\d+)y(\d+)_/i.exec(i.downloadURL || ''); return m && +m[1] === ix && +m[2] === iy + 1 && /\.tif$/i.test(i.downloadURL); })
         .sort((a, b) => String(b.publicationDate).localeCompare(String(a.publicationDate))).map(i => i.downloadURL);
-      if(j.items.length || j.total === 0) cachePut('files:' + key, {t: Date.now(), list});
+      if(items.length) cachePut('files:' + key, {t: Date.now(), list});
     }
     const heads = await Promise.all(list.slice(0, 4).map(url => this.head(url).catch(e => (console.warn('lidar file', url, e), null))));
+    if(list.length && !heads.some(Boolean)) throw new Error('no file could be read');
     return heads.filter(h => h && h.epsg % 100 === u.epsg % 100);
   },
   async head(url){                               // the file's own table of contents
