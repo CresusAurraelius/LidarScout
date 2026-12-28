@@ -13,18 +13,37 @@ const groundMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide, blending: THREE.NoBlending, extensions: {derivatives: true},
   uniforms: {t0: {value: blank}, t1: {value: blank}, t2: {value: blank}, t3: {value: blank},
     r0: {value: new THREE.Vector4(0, 0, 1, 0)}, r1: {value: new THREE.Vector4(0, 0, 1, 0)}, r2: {value: new THREE.Vector4(0, 0, 1, 0)}, r3: {value: new THREE.Vector4(0, 0, 1, 0)},
-    photo: {value: 1}, cint: {value: 5}, cont: {value: 1}, fill: {value: 1}, haze: {value: SKY.low}, ink: {value: new THREE.Color(0x0b0d10)}, ar: {value: 0}},
+    photo: {value: 1}, cint: {value: 5}, cont: {value: 1}, fill: {value: 1}, haze: {value: SKY.low}, ink: {value: new THREE.Color(0x0b0d10)}, ar: {value: 0},
+    ...Object.fromEntries(['c1', 'c4'].flatMap(k => [[k, {value: blank}], [k + 'on', {value: 0}], [k + 'f', {value: new THREE.Vector2()}], [k + 'b', {value: new THREE.Vector3()}], [k + 'w', {value: new THREE.Vector4()}]]))},
   vertexShader: `varying vec3 vN; varying vec2 vXY, vR; varying float vZ;
     void main(){ vN = normal; vR = position.xy; vZ = position.z; vec4 w = modelMatrix * vec4(position, 1.); vXY = w.xy;
       gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: CONTOUR_GLSL + `
+  fragmentShader: CONTOUR_GLSL + (renderer.capabilities.isWebGL2 ? `
+    // Fine ground (js/ridge/lidar.js) read right here, so contours and shading are 1 m sharp however coarse the mesh is.
+    uniform highp sampler2D c1, c4; uniform float c1on, c4on; uniform vec2 c1f, c4f; uniform vec3 c1b, c4b; uniform vec4 c1w, c4w;
+    bool fine(highp sampler2D t, float d, vec2 fr, vec3 base, vec4 win, vec2 xy, out float h, out vec2 g){   // smooth height and slope from 3 x 3 cells
+      vec2 p = xy / d + fr, c = floor(p), f = p - c - .5; h = 0.; g = vec2(0.);
+      if(any(lessThan(c, win.xy + 1.)) || any(greaterThanEqual(c, win.zw - 1.))) return false;
+      vec3 X = vec3(.5 * (.5 - f.x) * (.5 - f.x), .75 - f.x * f.x, .5 * (.5 + f.x) * (.5 + f.x)), Y = vec3(.5 * (.5 - f.y) * (.5 - f.y), .75 - f.y * f.y, .5 * (.5 + f.y) * (.5 + f.y));
+      vec3 DX = vec3(f.x - .5, -2. * f.x, f.x + .5), DY = vec3(f.y - .5, -2. * f.y, f.y + .5); ivec2 o = ivec2(c) + ivec2(base.xy); int m = int(base.z);
+      for(int j = 0; j < 3; j++) for(int i = 0; i < 3; i++){ float v = texelFetch(t, (o + ivec2(i - 1, j - 1)) & m, 0).r; if(v < -9000.) return false;
+        h += X[i] * Y[j] * v; g += vec2(DX[i] * Y[j], X[i] * DY[j]) * v; }
+      g /= d; return true; }
+    float sharpen(vec2 xy, inout float z, inout vec2 g){     // blends in the 4 m, then the 1 m ground where a pixel is small enough to show it
+      vec2 dx = dFdx(xy), dy = dFdy(xy); float px = sqrt(max(length(dx) * length(dy), 1e-8)), h, w = 0.; vec2 s;
+      if(c4on > .5 && px < 10. && fine(c4, 4., c4f, c4b, c4w, xy, h, s)){ float k = 1. - smoothstep(4., 10., px); z = mix(z, h, k); g = mix(g, s, k); w = k; }
+      if(c1on > .5 && px < 3. && fine(c1, 1., c1f, c1b, c1w, xy, h, s)){ float k = 1. - smoothstep(1.2, 3., px); z = mix(z, h, k); g = mix(g, s, k); w = max(w, k); }
+      return w; }
+    float across(vec2 g, vec2 xy){ return abs(dot(g, dFdx(xy))) + abs(dot(g, dFdy(xy))); }`   // metres of height one pixel spans
+    : 'float sharpen(vec2 xy, inout float z, inout vec2 g){ return 0.; } float across(vec2 g, vec2 XY){ return 0.; }') + `
     uniform sampler2D t0, t1, t2, t3; uniform vec4 r0, r1, r2, r3; uniform float photo, cint, cont, fill, ar; uniform vec3 haze, ink;
     varying vec3 vN; varying vec2 vXY, vR; varying float vZ;
     vec3 lay(vec3 under, sampler2D t, vec4 r){     // r = middle x, middle y, half width, on/off
       vec2 d = (vXY - r.xy) / r.z; vec4 c = texture2D(t, d * .5 + .5);
       return mix(under, c.rgb, c.a * r.w * (1. - smoothstep(.88, .99, max(abs(d.x), abs(d.y))))); }
     void main(){
-      vec3 n = normalize(vN); float far = length(vR), z = vZ + ${CURVE.toExponential(6)} * far * far;
+      vec3 n = normalize(vN); float far = length(vR), z = vZ + ${CURVE.toExponential(6)} * far * far, wide = fwidth(z);
+      vec2 g = -n.xy / max(n.z, .04); float w = sharpen(vXY, z, g); if(w > 0.){ n = normalize(vec3(-g, 1.)); wide = mix(wide, across(g, vXY), w); }
       float sun = max(dot(n, normalize(vec3(-.55, .5, .67))), 0.), up = clamp(n.z, 0., 1.);
       vec3 bare = mix(vec3(.50, .46, .42), vec3(.80, .79, .75), up), col = bare;
       if(photo > .5){ col = lay(lay(lay(lay(bare, t3, r3), t2, r2), t1, r1), t0, r0);
@@ -32,7 +51,7 @@ const groundMat = new THREE.ShaderMaterial({
         col *= .62 + .62 * sun; }
       else col *= .30 + .85 * sun;
       col = mix(col, haze, 1. - exp(-far / 42000.));
-      float k = contourInk(z / cint) * cont;
+      float k = contourInkW(z / cint, wide / cint) * cont;
       if(ar > .5){ float a = fill * (1. - k); gl_FragColor = vec4(col * a + ink * k, a + k); }
       else gl_FragColor = vec4(mix(col, ink, k * .9), 1.); }`
 });
@@ -107,6 +126,7 @@ function render(){
   const near = !Fly.on && Math.hypot(cam.position.x - ground.position.x, cam.position.y - ground.position.y) < 25, steep = Math.abs(look.z) > .75;
   const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + Math.PI / SECTORS + .05, az = Math.atan2(look.x, look.y);
   sectors.forEach((o, s) => { const d = az - (s + .5) / SECTORS * 2 * Math.PI; o.visible = !near || steep || Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < half / Math.max(.4, Math.cos(Math.asin(look.z))); });
+  Lidar.uniforms(groundMat.uniforms);
   for(const m of lineMats) m.uniforms.res.value.set(innerWidth, innerHeight);
   renderer.render(scene3, cam);
 }

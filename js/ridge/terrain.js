@@ -2,7 +2,7 @@
 const PHONE = matchMedia('(pointer: coarse)').matches;
 const SPECS = PHONE                             // cell size and half width in metres, fine to coarse
   ? [{d: 1, half: 400}, {d: 4, half: 2000}, {d: 10, half: 7000, tiles: 14}, {d: 30, half: 21000, tiles: 12}]
-  : [{d: 1, half: 600}, {d: 3, half: 2400}, {d: 10, half: 8000, tiles: 14}, {d: 30, half: 30000, tiles: 12}];
+  : [{d: 1, half: 600}, {d: 4, half: 2400}, {d: 10, half: 8000, tiles: 14}, {d: 30, half: 30000, tiles: 12}];
 const MESH = PHONE ? {nAz: 1536, grow: .011} : {nAz: 2560, grow: .0085};
 const MOVE_ON = .45;                            // fetch a new layer once you are this share of its half width from its middle
 const KEEP_SPOTS = 6;                           // newest spots kept in the browser

@@ -24,7 +24,7 @@ function axes(lat, lon, x, y){                  // north corrections, and local 
 }
 async function standAt(lat, lon, o = {}){       // go somewhere: o = {heading, pitch (degrees), quiet}
   const nu = utmFor(lat, lon), [x, y] = nu.fwd(lon, lat), first = !here || nu.epsg !== u.epsg;
-  if(first){ here = null; layers = []; mesh = null; res = null; ground.visible = false; Photos.rings.fill(null); RINGS.forEach((_, i) => setRing(i, null)); }
+  if(first){ here = null; Lidar.drop(); layers = []; mesh = null; res = null; ground.visible = false; Photos.rings.fill(null); RINGS.forEach((_, i) => setRing(i, null)); }
   u = nu; axes(lat, lon, x, y);
   const far = !here || Math.hypot(x - here.x, y - here.y) > NEAR_GLIDE;
   here = {lat, lon, x, y}; hideCard(); if(Fly.on) Fly.z = null;
@@ -39,11 +39,11 @@ async function standAt(lat, lon, o = {}){       // go somewhere: o = {heading, p
 function moveTo(lat, lon){                      // GPS: small steps, no fuss
   const [x, y] = u ? u.fwd(lon, lat) : [0, 0];
   if(!here || utmFor(lat, lon).epsg !== u.epsg || Math.hypot(x - here.x, y - here.y) > NEAR_GLIDE) return standAt(lat, lon, {quiet: true});
-  here = {lat, lon, x, y}; redraw();
+  here = {lat, lon, x, y}; redraw(); Lidar.focus(x, y);
   if(!mesh || Math.hypot(x - mesh.x, y - mesh.y) > REMESH) remesh();
   if(stale()) loadGround(false);
 }
-const missing = () => SPECS.filter(s => !layers.some(l => l.d === s.d && centreOff(l, here.x, here.y) < s.half * MOVE_ON));
+const missing = () => SPECS.filter(s => !(s.d < 10 && Lidar.on) && !layers.some(l => l.d === s.d && centreOff(l, here.x, here.y) < s.half * MOVE_ON));
 const rough = () => SPECS.filter(s => layers.some(l => l.d === s.d && l.quick));   // first-look ground still to be replaced by USGS
 const stale = () => (missing().length > 0 || rough().length > 0) && !loadGround.busy;
 
@@ -59,13 +59,14 @@ async function loadGround(newPlace, quick = false){   // quick: only the ground 
       say(''); need = missing(); remesh();
     } else fromKept = false;
   }
-  chip();
+  chip(); const near = quick ? null : Lidar.begin(u, x, y).then(ok => { if(ok && live()){ res = {m: 1, good: true, label: '1 m lidar'}; resAt = [x, y]; chip(); contourLabel(); } return ok; });
   if(newPlace && !fromKept){ peaks = []; res = null; }
   if(!peaks.length && !quick) fetchPeaks(lat, lon).then(p => { if(live() || !peaks.length){ peaks = p; peaksAt = [x, y]; placePeaks(); } }).catch(() => {});
   const askRes = () => checkRes(boxAt(lat, lon, 400, 400, 2)).then(r => { if(live()){ res = r; resAt = [x, y]; chip(); contourLabel(); } }).catch(() => {});
-  const asked = res || quick ? null : askRes();
+  const asked = res || quick ? null : near.then(ok => ok || res ? null : askRes());
   const photos = quick ? null : fromKept && !navigator.onLine ? null : newPlace && !fromKept ? Photos.show(u, x, y, Photos.src, Photos.pick?.id) : Photos.follow(u, x, y);
   await Promise.all(need.map(async s => {
+    if(!s.tiles && await near) return;           // streamed by js/ridge/lidar.js instead
     try { const l = await fetchLayer(u, x, y, s, () => !live()); if(!l || !live()) return; addLayer(l); say(''); remesh(); }
     catch(e){ console.warn('elevation', s.d, e); fails++; }
     if(live()) chip();
@@ -80,16 +81,16 @@ async function loadGround(newPlace, quick = false){   // quick: only the ground 
   if(!layers.length) return say(navigator.onLine ? 'The elevation services didn’t answer. Try again in a minute.' : 'No signal, and this spot isn’t kept on this device. Open it once at home to keep it.', 0);
   if(quick) return;
   await asked; if(live() && !res) await askRes();   // the USGS catalogue often misses the first call
-  await photos; if(live() && need.length && !fails && !Photos.busy && !Fly.on) keepHere();
+  await photos; await Lidar.settled(); if(live() && need.length && !fails && !Photos.busy && !Fly.on) keepHere();
 }
 function addLayer(l){
   l.id = `${l.d}:${l.L}:${l.B}:${Math.random().toString(36).slice(2, 7)}`;
-  layers = layers.filter(o => o.d !== l.d); layers.push(l); layers.sort((a, b) => a.d - b.d); worker.postMessage({layer: l});
+  layers = layers.filter(o => o.d !== l.d || o.mask); layers.push(l); layers.sort((a, b) => a.d - b.d || !!b.mask - !!a.mask); worker.postMessage({layer: l});
 }
 async function keepHere(){
   const near = peaks.map(p => [Math.hypot((p.lat - here.lat) * 111, (p.lon - here.lon) * 111 * Math.cos(here.lat * DEG)), p.name]).sort((a, b) => a[0] - b[0])[0];
   await keepSpot({lat: here.lat, lon: here.lon, name: near && near[0] < 8 ? 'Near ' + near[1] : `${here.lat.toFixed(4)}, ${here.lon.toFixed(4)}`, epsg: u.epsg, t: Date.now(), res, peaks,
-    layers: layers.map(({id, ...l}) => l), photos: Photos.rings.map((r, i) => r && {...r, i}).filter(Boolean)});
+    layers: [...layers.filter(l => !l.mask).map(({id, ...l}) => l), ...Lidar.on ? Lidar.clips.map((c, i) => Lidar.crop(c, SPECS[i].half)).filter(Boolean) : []].filter((l, i, L) => L.findLastIndex(o => o.d === l.d) === i), photos: Photos.rings.map((r, i) => r && {...r, i}).filter(Boolean)});
   renderKept();
 }
 
@@ -138,7 +139,8 @@ function zoom(f){
   setFov(); redraw();
 }
 const fingers = new Map(); let downAt = null, moved = 0, spread = 0;
-canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch(x){} fingers.set(e.pointerId, [e.clientX, e.clientY]); if(fingers.size === 1){ downAt = [e.clientX, e.clientY]; moved = 0; } else { downAt = null; spread = 0; } };
+canvas.oncontextmenu = e => e.preventDefault();  // the right button looks around too
+canvas.onpointerdown = e => { try { canvas.setPointerCapture(e.pointerId); } catch(x){} fingers.set(e.pointerId, [e.clientX, e.clientY]); if(fingers.size === 1){ downAt = e.button ? null : [e.clientX, e.clientY]; moved = 0; } else { downAt = null; spread = 0; } };
 canvas.onpointermove = e => {
   const p = fingers.get(e.pointerId); if(!p) return;
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
@@ -267,6 +269,10 @@ function setCont(v){
   groundMat.uniforms.cont.value = v ? 1 : 0; if(v) groundMat.uniforms.cint.value = v; contourLabel(); redraw();
 }
 function contourLabel(){ const rough = opt.cont && opt.cont < 5 && res && res.m > 3; $('cOut').textContent = opt.cont ? `${opt.cont} m${rough ? ' *' : ''}` : 'off'; $('cOut').title = rough ? `The elevation here is ${Math.round(res.m)} m data: lines this fine are filled in between points.` : ''; }
+const fineLabel = () => { $('fineOut').textContent = ftmi(Lidar.reach); $('fine').value = FINE_STEPS.indexOf(Lidar.reach); };
+$('fine').max = FINE_STEPS.length - 1; fineLabel();
+$('fine').oninput = e => { $('fineOut').textContent = ftmi(FINE_STEPS[+e.target.value]); };
+$('fine').onchange = e => { Lidar.setReach(FINE_STEPS[+e.target.value]); fineLabel(); chip(); };
 $('cStep').oninput = e => setCont(CONT[+e.target.value]);
 function setFill(v){ $('fill').value = v; $('fOut').textContent = v + '%'; groundMat.uniforms.fill.value = v / 100; store('ridgeFill', v); redraw(); }
 $('fill').oninput = e => setFill(+e.target.value);
@@ -276,6 +282,7 @@ function chip(){
   if(Fly.on && layers.length) t.push(`Free move · ${ft(Fly.height())} above ground`);
   if(motion) t.push(Phone.locked ? 'North: lined up by you' : Phone.compass === 'live' ? 'North: phone compass' : performance.now() - Phone.start > 3000 ? '<span class="warn">No compass. Drag to line up.</span>' : 'Finding north…');
   if(loadGround.busy && need.length) t.push(`${need.every(s => !s.tiles) ? 'Sharpening: waiting on USGS for' : 'Loading'} ${need.map(s => s.d + ' m').join(' and ')} terrain…`);
+  else if(Lidar.on && !Lidar.idle()) t.push('Loading 1 m lidar…');
   else if(loadGround.busy && !loadGround.quick && rough().length) t.push('Sharpening distant ground…');
   else if(loadGround.fails) t.push('<span class="warn">Some elevation didn’t load; using coarser ground.</span>');
   if(res) t.push(`<b>${esc(res.label)}</b>${opt.cont && opt.cont < 5 && res.m > 3 ? ' <span class="warn">* fine contours are filled in</span>' : ''}`);
@@ -397,7 +404,7 @@ function leaveAR(){
 }
 $('cam').onloadedmetadata = $('cam').onresize = () => { setFov(); redraw(); };
 document.addEventListener('visibilitychange', async () => { if(!document.hidden && inAR){ $('cam').play().catch(() => {}); try { Phone.wake = await navigator.wakeLock?.request('screen'); } catch(e){} } });
-setInterval(() => (motion || loadGround.busy || Fly.on) && chip(), 1500);
+setInterval(() => (motion || loadGround.busy || Lidar.on || Fly.on) && chip(), 1500);
 
 // ---------- start ----------
 addEventListener('resize', resize); screen.orientation?.addEventListener?.('change', () => setTimeout(resize, 150));
@@ -413,7 +420,7 @@ let offline = 'Getting this page ready to open without signal…';   // shown un
 const offlineNote = t => { offline = t; if(tab === 'map') renderKept(); };
 if('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('ridgeline-sw.js', {scope: 'ridgeline.html'}).then(async () => {
   const box = await caches.open('ridgeline-shell');              // everything this page needs, ready for no signal
-  const urls = [location.pathname, 'js/ridge/mesh-worker.js', 'ridgeline.webmanifest', ...[...document.scripts].map(s => s.src).filter(Boolean), ...[...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.href)];
+  const urls = [location.pathname, 'js/ridge/mesh-worker.js', 'js/ridge/lidar-worker.js', 'ridgeline.webmanifest', ...[...document.scripts].map(s => s.src).filter(Boolean), ...[...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.href)];
   const got = await Promise.all(urls.map(v => box.add(new URL(v, location.href).href).then(() => true, () => /fonts\./.test(v))));
   offlineNote(got.every(Boolean) ? 'Ready: this page opens without signal on this device.' : 'Not ready for no signal yet. Reload once while you have a connection.');
 }).catch(e => { console.warn('offline', e); offlineNote('This browser can’t open the page without signal. Try Chrome or Safari.'); });

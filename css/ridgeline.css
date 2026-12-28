@@ -61,7 +61,7 @@ body.fly #gl{cursor:crosshair}
 .item input[type=color]{width:34px!important;padding:2px!important;min-height:34px!important;flex:none}
 .item button{min-height:38px}
 .item .open{flex:1;justify-content:flex-start;background:none;border:0;text-align:left;padding:0;overflow:hidden}
-#card{left:50%;transform:translateX(-50%);bottom:calc(160px + var(--safeB));width:min(400px,calc(100vw - 24px));padding:12px 14px;z-index:2}
+#card{left:50%;transform:translateX(-50%);bottom:calc(200px + var(--safeB));width:min(400px,calc(100vw - 24px));padding:12px 14px;z-index:2}
 #cardPlot{width:100%;height:96px;display:block;margin:6px 0}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #labels div{position:absolute;left:0;top:0;white-space:nowrap;font:600 14px/1.1 "Barlow Semi Condensed",sans-serif;text-align:center;text-shadow:0 1px 3px #000,0 0 6px #000c;padding-bottom:26px;will-change:transform}

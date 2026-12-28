@@ -11,7 +11,7 @@ const Fly = {
     if(!here || !layers.length) return say('Pick a spot on the map first.');
     if(inAR) leaveAR(); if(motion) endMotion(); if(tab) openSheet(''); hideCard(); Phone.stopGps(); glide = null;
     this.on = true; this.z = groundAt(layers, here.x, here.y) + opt.eye; this.keys.clear(); this.v.set(0, 0, 0); this.moving = false; this.restAt = 0; this.show();
-    say('<b>W A S D</b> to move where you’re looking, <b>Shift</b> for faster, drag to look.<br>Click two spots to measure between them.', 7000); redraw();
+    say('<b>W A S D</b> to move where you’re looking, <b>Space</b> to go straight up, <b>Shift</b> for faster, drag to look.<br>Click two spots to measure between them.', 7000); redraw();
   },
   stop(){                                        // back down to the ground right below
     if(!this.on) return;
@@ -21,7 +21,7 @@ const Fly = {
   },
   show(){ $('bFly').setAttribute('aria-pressed', this.on); document.body.classList.toggle('fly', this.on); chip(); },
   key(e, down){                                  // true = used it
-    const k = {KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowDown: 's', ShiftLeft: 'shift', ShiftRight: 'shift'}[e.code];
+    const k = {KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowDown: 's', Space: 'up', ShiftLeft: 'shift', ShiftRight: 'shift'}[e.code];
     if(!this.on || !k) return false;
     if(down) this.keys.add(k); else this.keys.delete(k);
     return true;
@@ -29,13 +29,14 @@ const Fly = {
   step(now){
     const dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
     if(!here || !layers.length || !mesh || this.z === null) return;
-    const K = this.keys, f = K.has('w') - K.has('s'), r = K.has('d') - K.has('a'), want = new THREE.Vector3();
-    if(f || r){
-      cam.getWorldDirection(look); want.copy(look).multiplyScalar(f).add(new THREE.Vector3(Math.cos(yaw), -Math.sin(yaw), 0).multiplyScalar(r));
+    const K = this.keys, f = K.has('w') - K.has('s'), r = K.has('d') - K.has('a'), up = +K.has('up'), want = new THREE.Vector3();
+    if(f || r || up){
+      cam.getWorldDirection(look); want.copy(look).multiplyScalar(f).add(new THREE.Vector3(Math.cos(yaw), -Math.sin(yaw), 0).multiplyScalar(r)); want.z += up;
+      if(want.lengthSq() < 1e-6) want.z = 1e-3;
       want.setLength(Math.min(FLY_SPEED[1], Math.max(FLY_SPEED[0], this.height() * 1.2)) * (K.has('shift') ? FLY_SHIFT : 1));
     }
     this.v.lerp(want, 1 - Math.exp(-dt * 7));
-    if(!f && !r && this.v.length() < .3){
+    if(!f && !r && !up && this.v.length() < .3){
       if(this.moving){ this.moving = false; this.v.set(0, 0, 0); this.restAt = now + FLY_REST; }
       if(this.restAt && now > this.restAt){ this.restAt = 0; this.rest(); }
       return;
@@ -45,6 +46,7 @@ const Fly = {
     if(g !== g){ this.v.set(0, 0, 0); return; }  // no ground loaded there yet
     this.z = Math.max(this.z + this.v.z * dt, g + opt.eye);
     const [lon, lat] = u.inv(x, y); here = {lat, lon, x, y};
+    if(now - (this.asked || 0) > 150){ this.asked = now; Lidar.focus(x + this.v.x * .8, y + this.v.y * .8); }   // a little ahead of you
     if(!building && Math.hypot(x - mesh.x, y - mesh.y) > Math.max(REMESH, this.height() * .2)) remesh();
     if(!loadGround.quick && missing().some(s => s.tiles)) loadGround(false, true);
     redraw();
@@ -55,6 +57,7 @@ const Fly = {
     if(resAt && Math.hypot(here.x - resAt[0], here.y - resAt[1]) > 1500) res = null;
     if(peaksAt && Math.hypot(here.x - peaksAt[0], here.y - peaksAt[1]) > 8000) peaks = [];
     remesh(); address(); chip();
+    const where = here; Lidar.begin(u, here.x, here.y).then(ok => { if(!ok && here === where && missing().length && !loadGround.busy) loadGround(false); });
     const at = loadGround.at; if((missing().length || rough().length) && !(loadGround.busy && !loadGround.quick && at && Math.hypot(here.x - at[0], here.y - at[1]) < 250)) loadGround(false);
     else if(here && Photos.src !== 'none') Photos.follow(u, here.x, here.y);
   },
@@ -89,4 +92,4 @@ const Fly = {
 scene3.add(Fly.group);
 $('bFly').onclick = e => { e.target.blur(); Fly.on ? Fly.stop() : Fly.start(); };
 $('mClear').onclick = () => { Fly.pts = []; Fly.draw(); };
-addEventListener('keyup', e => Fly.key(e, false)); addEventListener('blur', () => Fly.keys.clear());
+addEventListener('keyup', e => { if(Fly.key(e, false)) e.preventDefault(); }); addEventListener('blur', () => Fly.keys.clear());

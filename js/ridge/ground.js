@@ -1,11 +1,37 @@
 // ---------- ground: elevation layers and the eye-level mesh ----------
 // Used by the page and by mesh-worker.js. Plain functions, no page access.
-// A layer is a north-up grid: {L, B, d, nx, ny, z} = west edge, south edge, cell size (m), columns, rows, Float32 heights (NaN = none).
+// Two kinds of layer. A plain one is a north-up grid: {L, B, d, nx, ny, z} = west edge, south edge, cell size (m), columns, rows, Float32 heights (NaN = none).
+// A clip is a square window that slides along with you without copying: cell (i, j), counted from the UTM origin with j going
+// north, lives at row j & mask, column i & mask. {d, off, n, mask, ox, oy, nx, ny, L, B, z}: off shifts the cell edges, (ox, oy) is the
+// window's first cell, nx = ny its width in cells, L and B its west and south edges.
 const CURVE = .87 / (2 * 6371000);              // earth curvature less normal refraction: drop = CURVE * distance^2
 const EDGE = .06;                               // share of a layer's width over which it blends into the next coarser one
 const INNER_R = 120;                            // metres: the part of the mesh drawn whichever way you look
 
+function makeClip(id, d, off, n){ return {id, d, off, n, mask: n - 1, ox: 0, oy: 0, nx: 0, ny: 0, L: 0, B: 0, z: new Float32Array(n * n).fill(NaN)}; }
+function clipFill(l, i0, j0, w, h){              // forget a block of cells
+  for(let j = j0; j < j0 + h; j++){ const r = (j & l.mask) * l.n, a = i0 & l.mask, k = Math.min(w, l.n - a); l.z.fill(NaN, r + a, r + a + k); if(w > k) l.z.fill(NaN, r, r + w - k); }
+}
+function clipMove(l, ox, oy, w){                 // slide the window; returns the blocks that came into it, now empty
+  const X0 = Math.max(ox, l.ox), X1 = Math.min(ox + w, l.ox + l.nx), Y0 = Math.max(oy, l.oy), Y1 = Math.min(oy + w, l.oy + l.ny);
+  const out = X0 >= X1 || Y0 >= Y1 ? [[ox, oy, w, w]] : [[ox, oy, w, Y0 - oy], [ox, Y1, w, oy + w - Y1], [ox, Y0, X0 - ox, Y1 - Y0], [X1, Y0, ox + w - X1, Y1 - Y0]].filter(r => r[2] > 0 && r[3] > 0);
+  out.forEach(r => clipFill(l, ...r));
+  Object.assign(l, {ox, oy, nx: w, ny: w, L: ox * l.d + l.off, B: oy * l.d + l.off}); return out;
+}
+function clipWrite(l, i0, top, w, h, data, gaps){ // a north-up block whose first row is cell row top; gaps = only fill what is empty
+  const a = Math.max(i0, l.ox), b = Math.min(i0 + w, l.ox + l.nx), c = Math.max(top - h + 1, l.oy), d = Math.min(top + 1, l.oy + l.ny);
+  if(a >= b || c >= d) return null;
+  for(let j = c; j < d; j++){ const r = (j & l.mask) * l.n, s = (top - j) * w - i0; for(let i = a; i < b; i++){ const k = r + (i & l.mask); if(!gaps || l.z[k] !== l.z[k]) l.z[k] = data[s + i]; } }
+  return [a, c, b - a, d - c];
+}
+function clipAt(l, x, y){
+  const u = (x - l.off) / l.d - .5, v = (y - l.off) / l.d - .5, i = Math.floor(u), j = Math.floor(v), m = l.mask, z = l.z;
+  if(i < l.ox || j < l.oy || i >= l.ox + l.nx - 1 || j >= l.oy + l.ny - 1) return NaN;
+  const a = u - i, b = v - j, p = (j & m) * l.n, q = (j + 1 & m) * l.n, e = i & m, f = i + 1 & m;
+  return (z[p + e] * (1 - a) + z[p + f] * a) * (1 - b) + (z[q + e] * (1 - a) + z[q + f] * a) * b;
+}
 function layerAt(l, x, y){                      // bilinear; NaN outside or in a gap
+  if(l.mask) return clipAt(l, x, y);
   const u = (x - l.L) / l.d - .5, v = (l.B + l.ny * l.d - y) / l.d - .5;
   if(!(u >= 0 && v >= 0 && u < l.nx - 1 && v < l.ny - 1)) return NaN;
   const i = u | 0, j = v | 0, k = j * l.nx + i, a = u - i, b = v - j, z = l.z;
@@ -13,6 +39,12 @@ function layerAt(l, x, y){                      // bilinear; NaN outside or in a
 }
 const cub = (p, q, r, s, t) => q + .5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)));
 function layerSmooth(l, x, y){                  // Catmull-Rom: rounds off the 1 m facets at your feet
+  if(l.mask){
+    const u = (x - l.off) / l.d - .5, v = (y - l.off) / l.d - .5, i = Math.floor(u), j = Math.floor(v), m = l.mask, z = l.z;
+    if(i < l.ox + 1 || j < l.oy + 1 || i > l.ox + l.nx - 3 || j > l.oy + l.ny - 3) return clipAt(l, x, y);
+    const row = r => { const p = (r & m) * l.n; return cub(z[p + (i - 1 & m)], z[p + (i & m)], z[p + (i + 1 & m)], z[p + (i + 2 & m)], u - i); };
+    const h = cub(row(j - 1), row(j), row(j + 1), row(j + 2), v - j); return h === h ? h : clipAt(l, x, y);
+  }
   const u = (x - l.L) / l.d - .5, v = (l.B + l.ny * l.d - y) / l.d - .5, i = Math.floor(u), j = Math.floor(v);
   if(i < 1 || j < 1 || i > l.nx - 3 || j > l.ny - 3) return layerAt(l, x, y);
   const a = u - i, b = v - j, z = l.z, row = k => cub(z[k - 1], z[k], z[k + 1], z[k + 2], a), k = j * l.nx + i;

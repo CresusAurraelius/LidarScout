@@ -66,10 +66,11 @@
 
 <div id="dock" class="panel">
   <div class="line" id="cRow"><label for="cStep">Contours</label><input id="cStep" type="range" min="0" max="7" step="1"><output id="cOut" for="cStep"></output></div>
+  <div class="line" title="How far out 1 m lidar loads. Farther looks better and downloads more."><label for="fine">1 m lidar</label><input id="fine" type="range" min="0" step="1"><output id="fineOut" for="fine"></output></div>
   <div class="line only-ar" id="fRow"><label for="fill">Terrain</label><input id="fill" type="range" min="0" max="100" value="12"><output id="fOut"></output></div>
   <div class="btns">
     <button data-open="map">Map</button><button data-open="photo">Surface</button><button data-open="route">Routes</button>
-    <button id="bFly" aria-pressed="false" title="Fly with W A S D, click two spots to measure (F)">Free move</button>
+    <button id="bFly" aria-pressed="false" title="Fly with W A S D and Space, click two spots to measure (F)">Free move</button>
     <button id="bMotion" aria-pressed="false" title="Look around by turning the phone">Motion</button>
     <button id="bNorth" class="only-ar">Reset north</button>
     <button id="bAR" class="primary" aria-pressed="false">AR</button>
@@ -88,6 +89,7 @@
 <script src="js/ridge/ground.js"></script>
 <script src="js/ridge/terrain.js"></script>
 <script src="js/ridge/view.js"></script>
+<script src="js/ridge/lidar.js"></script>
 <script src="js/ridge/photos.js"></script>
 <script src="js/ridge/routes.js"></script>
 <script src="js/ridge/ar.js"></script>
