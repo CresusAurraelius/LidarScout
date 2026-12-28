@@ -30,6 +30,8 @@ def serve(route):
     url = route.request.url
     if url == URL:
         return route.fulfill(path=ROOT / "index.html")
+    if url.startswith(URL + "js/"):
+        return route.fulfill(path=ROOT / url[len(URL):], content_type="application/javascript")
     if url == URL + "spots.json":
         return route.fulfill(json=[])
     parts = urlsplit(url)
