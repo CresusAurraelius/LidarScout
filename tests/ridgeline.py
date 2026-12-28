@@ -76,7 +76,7 @@ def serve(route):
             {"id": f"naip{y}", "geometry": {"type": "Polygon", "coordinates": ring},
              "properties": {"datetime": f"{y}-06-01T00:00:00Z", "gsd": .6, "naip:year": str(y), "naip:state": "zz"}} for y in (2023, 2019)]})
     if "/item/bbox/" in url:
-        w, h = map(int, re.search(r"/(\d+)x(\d+)\.", url).groups())
+        w, h = (min(2048, int(v)) for v in re.search(r"/(\d+)x(\d+)\.", url).groups())   # like the real one, which shrinks silently
         return route.fulfill(body=picture(w, h, (200, 60, 60) if "naip2019" in url else (60, 160, 60)), content_type="image/png", headers=CORS)
     if "waybackconfig" in url:
         return route.fulfill(headers=CORS, json={"9": {"itemTitle": "World Imagery (Wayback 2025-01-01)", "metadataLayerUrl": "https://x.arcgis.com/m"}})
@@ -132,6 +132,13 @@ def check(browser):
     assert page.evaluate("Photos.pick.id") == "2019"
     assert page.evaluate("Photos.rings.every(r => r && Math.abs(r.y - here.y) < r.half * .4)")
     assert page.evaluate("[0, 1, 2, 3].every(i => groundMat.uniforms['r' + i].value.w === 1)")
+
+    # big photos come in pieces that fit the service's 2048 px limit, with no gaps
+    size, holes = page.evaluate("""async () => {
+      const F = {...Photos.frame(u, here.x, here.y, 2), cap: 3000}, bm = await createImageBitmap(await imgFetch(F, {...Photos.pick, gsd: .6}, () => {}));
+      const g = new OffscreenCanvas(40, 40).getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(bm, 0, 0, 40, 40);
+      return [bm.width, g.getImageData(0, 0, 40, 40).data.filter((v, i) => i % 4 === 3 && v < 200).length]; }""")
+    assert size == 3000 and holes == 0, (size, holes)
 
     # photo server down: say so, and use the stand-in rather than nothing
     dead.add("planetarycomputer")

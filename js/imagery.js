@@ -29,29 +29,33 @@ async function stac(body, pages){
   return out;
 }
 const rings = g => !g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : [];
+const PC_MAX = 2048;                             // the service shrinks anything bigger without saying so: ask in pieces
 async function pcImage(F, coll, items, q, native, solid){
   const s = Math.max(native, Math.max(F.W, F.H) / F.cap), pw = Math.max(16, Math.round(F.W / s)), ph = Math.max(16, Math.round(F.H / s));
   const sx = F.W / pw, sy = F.H / ph, crs = 'epsg:' + F.u.epsg, T = F.B + F.H;
   const url = (id, c0, r0, c1, r1, fmt) => `${PC}/data/v1/item/bbox/${[F.L + c0 * sx, T - r1 * sy, F.L + c1 * sx, T - r0 * sy].map(v => v.toFixed(2)).join(',')}` +
     `/${c1 - c0}x${r1 - r0}.${fmt}?${qs({collection: coll, item: id, coord_crs: crs, dst_crs: crs, ...q})}`;
   const cs = [[0, 0], [F.W, 0], [0, F.H], [F.W, F.H]].map(([x, y]) => F.ll(x, y));
-  const whole = solid && items.find(it => cs.every(([x, y]) => inRings(x, y, rings(it.geometry))));
+  const whole = solid && Math.max(pw, ph) <= PC_MAX && items.find(it => cs.every(([x, y]) => inRings(x, y, rings(it.geometry))));
   if(whole) return retry(async () => (await getOK(url(whole.id, 0, 0, pw, ph, 'jpg'))).blob());
-  const parts = [];
-  await pool(items, 3, async (it, k) => {        // each scene only over the part of the box it covers
+  const parts = [], jobs = [];
+  items.forEach((it, k) => {                    // each scene only over the part of the box it covers
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for(const r of rings(it.geometry)) for(const [lo, la] of r){ const [x, y] = F.u.fwd(lo, la);
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const c0 = Math.max(0, Math.floor((x0 - F.L) / sx)), c1 = Math.min(pw, Math.ceil((x1 - F.L) / sx));
     const r0 = Math.max(0, Math.floor((T - y1) / sy)), r1 = Math.min(ph, Math.ceil((T - y0) / sy));
-    if(c1 - c0 < 1 || r1 - r0 < 1) return;
-    try { const b = await retry(async () => (await getOK(url(it.id, c0, r0, c1, r1, 'png'))).blob(), 3);
-      parts.push([k, await createImageBitmap(b), c0, r0]); } catch(e){ console.warn('scene skipped', it.id, e); }
+    for(let r = r0; r < r1; r += PC_MAX) for(let c = c0; c < c1; c += PC_MAX) jobs.push([k, it.id, c, r, Math.min(c1, c + PC_MAX), Math.min(r1, r + PC_MAX)]);
   });
-  if(!parts.length) throw new Error('the Planetary Computer sent no picture');
+  let lost = 0;
+  await pool(jobs, 4, async ([k, id, c0, r0, c1, r1]) => {
+    try { const b = await retry(async () => (await getOK(url(id, c0, r0, c1, r1, 'png'))).blob(), 3);
+      parts.push([k, await createImageBitmap(b), c0, r0, c1 - c0, r1 - r0]); } catch(e){ lost++; console.warn('scene skipped', id, e); }
+  });
+  if(!parts.length || lost > jobs.length / 2) throw new Error('the Planetary Computer sent no picture');
   const c = document.createElement('canvas'); c.width = pw; c.height = ph;
   const g = c.getContext('2d'); if(!F.clear){ g.fillStyle = '#1d2026'; g.fillRect(0, 0, pw, ph); }
-  parts.sort((a, b) => a[0] - b[0]).forEach(([, bm, x, y]) => g.drawImage(bm, x, y));
+  parts.sort((a, b) => a[0] - b[0]).forEach(([, bm, x, y, w, h]) => { g.drawImage(bm, x, y, w, h); bm.close(); });
   return F.clear ? toClear(c) : toJpeg(c);
 }
 async function pcNaipList(F){

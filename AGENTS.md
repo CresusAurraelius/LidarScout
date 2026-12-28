@@ -65,7 +65,7 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 - `S` is the open area. Loads can overlap: after each `await`, check `stale(tok)` before touching the page.
 - Files in `js/` are plain scripts sharing one global scope, loaded in the order the page lists them. Keep top-level names unique.
 - Ridgeline turns bearings from magnetic to true to UTM grid north (`turn`, `conv` in `main.js`). Don't drop a step: in New Mexico the first is about 8°.
-- The USGS photo server fails often, so Ridgeline tries Planetary Computer and Esri first.
+- The USGS photo server fails often, so Ridgeline tries Esri and Planetary Computer first.
 - Camera, compass and GPS need https and a real phone. Tests fake them.
 - Saved tabs and share links already exist in the wild. Changes to their format must still read the old ones.
 - USGS and Esri services time out now and then. Keep the retries.
