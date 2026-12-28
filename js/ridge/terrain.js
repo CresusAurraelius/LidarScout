@@ -21,6 +21,25 @@ async function usgsLayer(sq, stop){
   return {L: sq.L, B: sq.B, d: sq.d, nx: sq.nx, ny: sq.ny, z: got.z};
 }
 // Mapzen terrain tiles: the same USGS 10 m data in ready-made pieces, so they arrive in a second or two (zoom 14 is about 8 m, 12 about 30 m).
+// They hold some corrupt points, single pixels tens of metres too high (or low) that would stand up as spires. A point that
+// sticks out past everything in a circle around it, by more than that ground varies, is one; the circle is filled in from its edge.
+const SPIKE = 4;                                // metres
+function despike(z, W, H, R){
+  const ring = []; for(let a = 0; a < 24; a++) ring.push([Math.round(R * Math.sin(a * Math.PI / 12)), Math.round(R * Math.cos(a * Math.PI / 12))]);
+  const off = ring.map(([a, b]) => b * W + a); let n = 0;
+  for(let j = R; j < H - R; j++) for(let i = R; i < W - R; i++){
+    const k = j * W + i, v = z[k], up = v >= z[k - 1] && v >= z[k + 1] && v >= z[k - W] && v >= z[k + W], dn = v <= z[k - 1] && v <= z[k + 1] && v <= z[k - W] && v <= z[k + W];
+    if(!up && !dn || Math.abs(v - (z[k - R] + z[k + R] + z[k - R * W] + z[k + R * W]) / 4) < SPIKE) continue;
+    const q = off.map(o => z[k + o]).filter(h => h === h).sort((a, b) => a - b); if(q.length < 24) continue;
+    const slack = SPIKE + q[19] - q[4];
+    if(!(up && v > q[23] + slack || dn && v < q[0] - slack)) continue;
+    n++;
+    for(let b = 1 - R; b < R; b++) for(let a = 1 - R; a < R; a++) if(Math.hypot(a, b) < R - .5){
+      let s = 0, w = 0; ring.forEach(([c, d], m) => { const g = 1 / ((a - c) ** 2 + (b - d) ** 2 + .01); s += g * z[k + off[m]]; w += g; }); z[k + b * W + a] = s / w;
+    }
+  }
+  return n;
+}
 async function tileLayer(sq, zoom, stop){
   const G = 24, N = 256 * 2 ** zoom, px = new Float64Array((G + 1) ** 2), py = new Float64Array((G + 1) ** 2);
   for(let j = 0; j <= G; j++) for(let i = 0; i <= G; i++){
@@ -43,6 +62,7 @@ async function tileLayer(sq, zoom, stop){
   });
   if(stop()) return null;
   if(!ok) throw new Error('the terrain tiles did not answer');
+  const rows = src.length / W, R = zoom > 13 ? 6 : 4; for(let k = 0; k < 3 && despike(src, W, rows, R); k++);
   const z = new Float32Array(sq.nx * sq.ny), G1 = G + 1;
   for(let r = 0; r < sq.ny; r++){
     const v = (r + .5) / sq.ny * G, j = Math.min(G - 1, v | 0), b = v - j;

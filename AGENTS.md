@@ -6,10 +6,10 @@ Two static pages on USGS lidar, no server and no build step (GitHub Pages serves
 
 Both use `js/`; only Ridgeline uses `js/ridge/`.
 
-Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200 lines). Find your row in the map, search for its text, and read that section only.
+Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200 lines). Find your row in the map and read only that section.
 
 ## Rules
-- Work on what was asked. No extra features, no new libraries or build tools without asking.
+- Work on what was asked. No extra features, libraries or build tools without asking.
 - Ask before long or open-ended runs (big batches, benchmarks, timing loops).
 - The plainest code that works. Named constants at the top of each section.
 - Keep the `// ---------- name ----------` section headers: the map depends on them.
@@ -47,6 +47,7 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 | Ridgeline: trails and hidden parts | `js/ridge/routes.js` | |
 | Ridgeline: compass, gyro, GPS, camera | `js/ridge/ar.js` | |
 | Ridgeline: standing, looking, tapping, panels, AR on/off | `js/ridge/main.js` | |
+| Ridgeline: free move, measuring | `js/ridge/fly.js` | |
 | Ridgeline: opening with no signal | `ridgeline-sw.js` | |
 | Browser tests | `tests/views.py`, `tests/ridgeline.py` | `def check(browser)` |
 
@@ -68,7 +69,8 @@ Read this file, then `STATUS.md`. **Don't read `index.html` whole** (about 2,200
 - The USGS photo server fails often, so Ridgeline tries Esri and Planetary Computer first.
 - Camera, compass and GPS need https and a real phone. Tests fake them.
 - Saved tabs and share links already exist in the wild. Changes to their format must still read the old ones.
-- USGS and Esri services time out now and then. Keep the retries.
+- USGS and Esri time out now and then. Keep the retries.
+- The fast terrain tiles contain corrupt spikes; `despike` removes them.
 - The site address is hard-coded in `SITE`.
 
 ## Before you finish

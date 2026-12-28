@@ -2,9 +2,9 @@
 const CONT = [0, 1, 2, 5, 10, 20, 50, 100];     // metres; 0 = off
 const REMESH = 12, NEAR_GLIDE = 300, REBASE = 20000;   // metres: rebuild the mesh, glide rather than jump, restart the local axes
 const EYE = 1.65, REACH = SPECS[SPECS.length - 1].half;
-const opt = {cont: +(store('ridgeCont') ?? 5), peaks: store('ridgePeaks') !== '0', crest: store('ridgeCrest') !== '0', hidden: store('ridgeHidden') !== '0', eye: +(store('ridgeEye') || EYE)};
+const opt = {cont: +(store('ridgeStep') ?? 1), peaks: store('ridgePeaks') !== '0', crest: store('ridgeCrest') !== '0', hidden: store('ridgeHidden') !== '0', eye: +(store('ridgeEye') || EYE)};
 let u = null, W0 = [0, 0], here = null;         // UTM zone, local corner, where you stand {lat, lon, x, y}
-let layers = [], mesh = null, loadId = 0, res = null, peaks = [], fromKept = false;
+let layers = [], mesh = null, loadId = 0, res = null, resAt = null, peaks = [], peaksAt = null, fromKept = false;
 let yaw = 0, pitch = 0, turn = 0, conv = 0, motion = false, inAR = false, glide = null;   // yaw: radians clockwise from grid north; conv: true north to grid north, degrees
 let mFov = innerWidth < innerHeight ? 72 : 46;  // vertical field of view when the camera is off
 const ftmi = m => m < 400 ? `${Math.round(m * FEET).toLocaleString('en-US')} ft` : `${(m / 1609.344).toFixed(m < 16000 ? 2 : 1)} mi`;
@@ -27,7 +27,7 @@ async function standAt(lat, lon, o = {}){       // go somewhere: o = {heading, p
   if(first){ here = null; layers = []; mesh = null; res = null; ground.visible = false; Photos.rings.fill(null); RINGS.forEach((_, i) => setRing(i, null)); }
   u = nu; axes(lat, lon, x, y);
   const far = !here || Math.hypot(x - here.x, y - here.y) > NEAR_GLIDE;
-  here = {lat, lon, x, y}; hideCard();
+  here = {lat, lon, x, y}; hideCard(); if(Fly.on) Fly.z = null;
   if(o.heading != null) yaw = (o.heading + conv) * DEG;
   if(o.pitch != null) pitch = o.pitch * DEG;
   if(far || !mesh) glide = null; else if(!o.quiet) glide = {x: cam.position.x, y: cam.position.y, z: cam.position.z, t: performance.now()};
@@ -47,10 +47,10 @@ const missing = () => SPECS.filter(s => !layers.some(l => l.d === s.d && centreO
 const stale = () => missing().length > 0 && !loadGround.busy;
 
 // ---------- loading ----------
-async function loadGround(newPlace){
+async function loadGround(newPlace, quick = false){   // quick: only the ground that arrives fast, for while you fly
   const id = ++loadId, live = () => id === loadId, {lat, lon, x, y} = here;
-  loadGround.busy = true; let need = missing(), fails = 0;
-  if(need.length){
+  loadGround.busy = true; loadGround.quick = quick; loadGround.at = [x, y]; let need = missing().filter(s => !quick || s.tiles), fails = 0;
+  if(need.length && !Fly.on){
     const kept = await findSpot(lat, lon); if(!live()) return;
     if(kept && kept.epsg === u.epsg){
       kept.layers.forEach(addLayer); peaks = kept.peaks || []; res = kept.res; fromKept = true;
@@ -60,20 +60,21 @@ async function loadGround(newPlace){
   }
   chip();
   if(newPlace && !fromKept){ peaks = []; res = null; }
-  if(!peaks.length) fetchPeaks(lat, lon).then(p => { if(live() || !peaks.length){ peaks = p; placePeaks(); } }).catch(() => {});
-  const askRes = () => checkRes(boxAt(lat, lon, 400, 400, 2)).then(r => { if(live()){ res = r; chip(); contourLabel(); } }).catch(() => {});
-  const asked = res ? null : askRes();
-  const photos = fromKept && !navigator.onLine ? null : newPlace && !fromKept ? Photos.show(u, x, y, Photos.src, Photos.pick?.id) : Photos.follow(u, x, y);
+  if(!peaks.length && !quick) fetchPeaks(lat, lon).then(p => { if(live() || !peaks.length){ peaks = p; peaksAt = [x, y]; placePeaks(); } }).catch(() => {});
+  const askRes = () => checkRes(boxAt(lat, lon, 400, 400, 2)).then(r => { if(live()){ res = r; resAt = [x, y]; chip(); contourLabel(); } }).catch(() => {});
+  const asked = res || quick ? null : askRes();
+  const photos = quick ? null : fromKept && !navigator.onLine ? null : newPlace && !fromKept ? Photos.show(u, x, y, Photos.src, Photos.pick?.id) : Photos.follow(u, x, y);
   await Promise.all(need.map(async s => {
     try { const l = await fetchLayer(u, x, y, s, () => !live()); if(!l || !live()) return; addLayer(l); say(''); remesh(); }
     catch(e){ console.warn('elevation', s.d, e); fails++; }
     if(live()) chip();
   }));
   if(!live()) return;
-  loadGround.busy = false; loadGround.fails = fails; chip();
+  loadGround.busy = loadGround.quick = false; loadGround.fails = fails; chip();
   if(!layers.length) return say(navigator.onLine ? 'The elevation services didn’t answer. Try again in a minute.' : 'No signal, and this spot isn’t kept on this device. Open it once at home to keep it.', 0);
+  if(quick) return;
   await asked; if(live() && !res) await askRes();   // the USGS catalogue often misses the first call
-  await photos; if(live() && need.length && !fails && !Photos.busy) keepHere();
+  await photos; if(live() && need.length && !fails && !Photos.busy && !Fly.on) keepHere();
 }
 function addLayer(l){
   l.id = `${l.d}:${l.L}:${l.B}:${Math.random().toString(36).slice(2, 7)}`;
@@ -90,17 +91,18 @@ async function keepHere(){
 const worker = new Worker('js/ridge/mesh-worker.js');
 let job = 0, building = false, again = false;
 function remesh(){
-  if(!layers.length || !here) return;
+  if(!layers.length || !here || groundAt(layers, here.x, here.y) !== groundAt(layers, here.x, here.y)) return;
   if(building){ again = true; return; }
   building = true;
   const far = layers[layers.length - 1];
-  worker.postMessage({job: ++job, ids: layers.map(l => l.id), x: here.x, y: here.y, eyeH: opt.eye, ...MESH, rMax: Math.max(300, reachOf(far, here.x, here.y) - far.d * 2)});
+  worker.postMessage({job: ++job, ids: layers.map(l => l.id), x: here.x, y: here.y, eyeH: Fly.on ? Fly.height() : opt.eye, ...MESH, rMax: Math.max(300, reachOf(far, here.x, here.y) - far.d * 2)});
 }
 worker.onmessage = ({data}) => {
   building = false;
   if(data.mesh){
     const m = mesh = data.mesh; setMesh(m, m.x - W0[0], m.y - W0[1]); ground.visible = true;
-    Routes.drape(layers, u, W0, m.x, m.y, opt.hidden); resize(); placePeaks(); placeCam();
+    if(!Fly.moving){ Routes.drape(layers, u, W0, m.x, m.y, opt.hidden); placePeaks(); }
+    Fly.draw(); placeCam();
   }
   if(again){ again = false; remesh(); } redraw();
 };
@@ -110,7 +112,8 @@ worker.onerror = e => { building = false; say('Drawing the terrain failed: ' + e
 const pt = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'ZXY');
 function placeCam(){                             // where the eye goes; glides there on short moves
   if(!here || !layers.length) return;
-  const z = zAt(here.x, here.y); if(z !== z) return;
+  let z = zAt(here.x, here.y); if(z !== z) return;
+  if(Fly.on){ const g = z - opt.eye; if(Fly.z === null) Fly.z = groundAt(layers, here.x, here.y) + FLY_LIFT; z = g + Fly.height(); }
   pt.set(here.x - W0[0], here.y - W0[1], z);
   if(glide){
     const t = Math.min(1, (performance.now() - glide.t) / 700), e = t * t * (3 - 2 * t);
@@ -143,13 +146,15 @@ canvas.onpointermove = e => {
 canvas.onpointerup = canvas.onpointercancel = e => { fingers.delete(e.pointerId); spread = 0; if(downAt && moved < 6 && e.type === 'pointerup') tap(e.clientX, e.clientY); downAt = null; };
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, {passive: false});
 addEventListener('keydown', e => {
-  if(/^(INPUT|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey || !here) return;
+  if(/^(INPUT|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey || !here) return;
+  if(Fly.key(e, true)) return e.preventDefault();
+  if(e.code === 'KeyF' && !e.repeat) return Fly.on ? Fly.stop() : Fly.start();
   const k = e.key.toLowerCase(), step = e.shiftKey ? 30 : 6, go = {w: 0, arrowup: 0, s: Math.PI, arrowdown: Math.PI, a: -Math.PI / 2, d: Math.PI / 2}[k];
   if(k === 'arrowleft' || k === 'arrowright'){ yaw += (k === 'arrowleft' ? -1 : 1) * cam.fov * DEG * .08; address(); redraw(); }
   else if(go !== undefined) walk(step, heading() * DEG + conv * DEG + go);
   else if(k === 'k') setCont(opt.cont ? 0 : opt.last || 5);
   else if(k === '[' || k === ']') setCont(CONT[Math.max(0, Math.min(CONT.length - 1, CONT.indexOf(opt.cont) + (k === ']' ? 1 : -1)))]);
-  else if(k === 'escape'){ hideCard(); openSheet(''); }
+  else if(k === 'escape'){ Fly.pts = []; Fly.draw(); hideCard(); openSheet(''); }
   else return;
   e.preventDefault();
 });
@@ -204,9 +209,9 @@ function drawTape(h){
   g.fillStyle = '#e2894b'; g.fillRect(w / 2 - 1, 19, 2, 11);
 }
 function frame(){
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if(Fly.on) Fly.step(performance.now());
   if(!dirty) return; dirty = false;
-  placeCam(); aim(); setFov(); render(); drawNames();
+  placeCam(); aim(); setFov(); render(); drawNames(); Fly.place();
   const h = heading(); drawTape(h); $('head').textContent = `${Math.round(h) % 360}° ${compassPt(h)}`;
 }
 
@@ -214,16 +219,19 @@ function frame(){
 const dot = document.createElement('div'); dot.id = 'dot'; dot.hidden = true; document.body.append(dot);
 let aimed = null;
 function hideCard(){ $('card').hidden = dot.hidden = true; aimed = null; }
+function rayAt(sx, sy){                          // the ground under a spot on the screen, or null for sky
+  pv.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize();
+  return castRay(layers, cam.position.x + W0[0], cam.position.y + W0[1], cam.position.z, pv.x, pv.y, pv.z, REACH);
+}
 function tap(sx, sy){
-  if(!mesh) return;
+  if(!mesh) return; if(Fly.on) return Fly.click(sx, sy);
   if(!$('sheet').hidden && innerWidth < 641) return openSheet('');
   let near = 22, hit = null;
   for(const s of Routes.spots){ pv.set(...s.p).project(cam); if(pv.z > 1) continue; const d = Math.hypot((pv.x + 1) / 2 * innerWidth - sx, (1 - pv.y) / 2 * innerHeight - sy); if(d < near){ near = d; hit = s; } }
-  const ex = cam.position.x + W0[0], ey = cam.position.y + W0[1], ez = cam.position.z;
+  const ez = cam.position.z;
   if(hit){ aimed = {x: hit.x, y: hit.y, z: hit.z, title: Routes.list[hit.n].name}; showSight(); }
   else {
-    pv.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize();
-    const p = castRay(layers, ex, ey, ez, pv.x, pv.y, pv.z, REACH); if(!p) return hideCard();
+    const p = rayAt(sx, sy); if(!p) return hideCard();
     aimed = {...p, title: ''};
     const dz = p.z - (ez - opt.eye), slope = slopeAt(p.x, p.y);
     $('cardT').textContent = `${ftmi(p.r)} away · ${ft(p.z)}`;
@@ -249,7 +257,7 @@ $('cardGo').onclick = () => { if(!aimed) return; const [lon, lat] = u.inv(aimed.
 
 // ---------- contours, surface, status ----------
 function setCont(v){
-  if(opt.cont) opt.last = opt.cont; opt.cont = v; store('ridgeCont', v); $('cStep').value = CONT.indexOf(v);
+  if(opt.cont) opt.last = opt.cont; if(v !== opt.cont) store('ridgeStep', v); opt.cont = v; $('cStep').value = CONT.indexOf(v);
   groundMat.uniforms.cont.value = v ? 1 : 0; if(v) groundMat.uniforms.cint.value = v; contourLabel(); redraw();
 }
 function contourLabel(){ const rough = opt.cont && opt.cont < 5 && res && res.m > 3; $('cOut').textContent = opt.cont ? `${opt.cont} m${rough ? ' *' : ''}` : 'off'; $('cOut').title = rough ? `The elevation here is ${Math.round(res.m)} m data: lines this fine are filled in between points.` : ''; }
@@ -259,6 +267,7 @@ $('fill').oninput = e => setFill(+e.target.value);
 function chip(){
   const t = [], need = here ? missing().filter(s => !layers.some(l => l.d === s.d)) : [];
   if(inAR || Phone.watch !== null){ const f = Phone.fix; t.push(f ? `GPS ±${ft(f.acc)}${f.acc > 20 ? ' <span class="warn">rough</span>' : ''}` : 'Waiting for GPS…'); }
+  if(Fly.on && layers.length) t.push(`Free move · ${ft(Fly.height())} above ground`);
   if(motion) t.push(Phone.locked ? 'North: lined up by you' : Phone.compass === 'live' ? 'North: phone compass' : performance.now() - Phone.start > 3000 ? '<span class="warn">No compass. Drag to line up.</span>' : 'Finding north…');
   if(loadGround.busy && need.length) t.push(`${need.every(s => !s.tiles) ? 'Sharpening: waiting on USGS for' : 'Loading'} ${need.map(s => s.d + ' m').join(' and ')} terrain…`);
   else if(loadGround.fails) t.push('<span class="warn">Some elevation didn’t load; using coarser ground.</span>');
@@ -284,8 +293,12 @@ Photos.onChange = () => {
   groundMat.uniforms.photo.value = Photos.src === 'none' ? 0 : 1;
 };
 $('pSrc').innerHTML = Object.entries(PHOTO_SRC).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('pSrc').onchange = e => { store('ridgeSrc', e.target.value); here && Photos.show(u, here.x, here.y, e.target.value); };
-const pickDate = i => { const e = Photos.list[i]; if(e) Photos.show(u, here.x, here.y, Photos.src, e.id); };
+$('pSrc').onchange = e => { store('ridgeSrc', e.target.value); here && usePhoto(e.target.value); };
+async function usePhoto(src, id){                // picked by hand: show it, then keep it with this spot
+  const at = here; await Photos.show(u, here.x, here.y, src, id);
+  if(at === here && !Photos.busy && !loadGround.busy && !missing().length && !Fly.on) keepHere();
+}
+const pickDate = i => { const e = Photos.list[i]; if(e) usePhoto(Photos.src, e.id); };
 $('pDate').onchange = e => pickDate(e.target.selectedIndex);
 $('pOld').onclick = () => pickDate(Photos.list.indexOf(Photos.pick) + 1); $('pNew').onclick = () => pickDate(Photos.list.indexOf(Photos.pick) - 1);
 $('oPeaks').checked = opt.peaks; $('oCrest').checked = opt.crest; $('oHidden').checked = opt.hidden; $('oEye').value = opt.eye;
@@ -358,6 +371,7 @@ $('bMotion').onclick = async () => {
 $('bNorth').onclick = () => { Phone.recompass(); chip(); redraw(); };
 $('bAR').onclick = () => inAR ? leaveAR() : enterAR();
 async function enterAR(){
+  Fly.stop();
   if(tab) openSheet(''); hideCard();
   let mute = ''; const was = motion;             // motion first: iPhones only ask straight from the tap. Without it you steer by dragging.
   try { if(!motion) await Phone.motion(); motion = true; } catch(e){ mute = e.message; }
@@ -376,7 +390,7 @@ function leaveAR(){
 }
 $('cam').onloadedmetadata = $('cam').onresize = () => { setFov(); redraw(); };
 document.addEventListener('visibilitychange', async () => { if(!document.hidden && inAR){ $('cam').play().catch(() => {}); try { Phone.wake = await navigator.wakeLock?.request('screen'); } catch(e){} } });
-setInterval(() => (motion || loadGround.busy) && chip(), 1500);
+setInterval(() => (motion || loadGround.busy || Fly.on) && chip(), 1500);
 
 // ---------- start ----------
 addEventListener('resize', resize); screen.orientation?.addEventListener?.('change', () => setTimeout(resize, 150));
@@ -385,8 +399,8 @@ function fromAddress(){                          // #at=lat,lon,heading,pitch
   go(+m[1], +m[2], {heading: +(m[3] || 0), pitch: +(m[4] || 0)}); return true;
 }
 addEventListener('hashchange', fromAddress);
-setCont(CONT.includes(opt.cont) ? opt.cont : 5); setFill(+(store('ridgeFill') ?? 12)); resize(); frame();
-Photos.src = PHOTO_SRC[store('ridgeSrc')] ? store('ridgeSrc') : 'auto'; Photos.onChange();
+setCont(CONT.includes(opt.cont) ? opt.cont : 1); setFill(+(store('ridgeFill') ?? 12)); resize(); frame();
+Photos.src = PHOTO_SRC[store('ridgeSrc')] ? store('ridgeSrc') : 'none'; Photos.onChange();
 Routes.restore().finally(() => { if(!fromAddress()) openSheet('map'); });
 let offline = 'Getting this page ready to open without signal…';   // shown under the map
 const offlineNote = t => { offline = t; if(tab === 'map') renderKept(); };

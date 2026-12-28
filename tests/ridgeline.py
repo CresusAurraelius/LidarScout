@@ -68,8 +68,14 @@ def serve(route):
     if "3DEPElevation" in url and "/query" in url:                       # one 1 m survey over everything
         box = [[X0 - 9e4, Y0 - 9e4], [X0 - 9e4, Y0 + 9e4], [X0 + 9e4, Y0 + 9e4], [X0 + 9e4, Y0 - 9e4], [X0 - 9e4, Y0 - 9e4]]
         return route.fulfill(headers=CORS, json={"features": [{"attributes": {"Name": "Test", "LowPS": 1, "StartDate": 2020, "EndDate": 2020}, "geometry": {"rings": [box]}}]})
-    if "terrarium" in url:                # flat far ground at 2000 m
-        return route.fulfill(body=picture(256, 256, ((32768 + 2000) // 256, (32768 + 2000) % 256, 0)), content_type="image/png", headers=CORS)
+    if "terrarium" in url:                # flat far ground at 2000 m, with corrupt points like the real tiles and one real butte
+        z = np.full((256, 256), 2000.0)
+        z[100, 60], z[100, 59], z[99, 60], z[30, 200] = 2090, 2040, 2045, 1930
+        rows, cols = np.mgrid[:256, :256]
+        z = np.maximum(z, 2100 - np.maximum(0, np.hypot(rows - 180, cols - 180) - 12) * 25) + 32768
+        out = io.BytesIO()
+        Image.fromarray(np.stack([z // 256, z % 256, np.zeros_like(z)], -1).astype("uint8")).save(out, "PNG")
+        return route.fulfill(body=out.getvalue(), content_type="image/png", headers=CORS)
     if "stac/v1/search" in url:
         ring = [[[LON - 2, LAT - 2], [LON - 2, LAT + 2], [LON + 2, LAT + 2], [LON + 2, LAT - 2], [LON - 2, LAT - 2]]]
         return route.fulfill(headers=CORS, json={"links": [], "features": [
@@ -121,7 +127,14 @@ def check(browser):
 
     page.wait_for_function("/,90,0$/.test(location.hash)")       # the address keeps the direction you asked for
 
-    # contours down to 1 m
+    # topo at 1 m is what opens; corrupt points are gone and the butte is not
+    assert page.evaluate("[Photos.src, groundMat.uniforms.cint.value, groundMat.uniforms.photo.value]") == ["none", 1, 0]
+    lo, hi, odd = page.evaluate("""() => { const z = layers.find(l => l.d === 10).z; let lo = 1e9, hi = 0, odd = 0;
+      for(const v of z){ lo = Math.min(lo, v); hi = Math.max(hi, v); } const L = layers.find(l => l.d === 10);
+      for(let i = 3; i < z.length - 3; i++) if(z[i] > 2005 && z[i - 3] < 2001 && z[i + 3] < 2001) odd++; return [lo, hi, odd]; }""")
+    assert lo > 1998 and 2099 < hi < 2101 and odd == 0, (lo, hi, odd)
+
+    # contours
     page.evaluate("$('cStep').value = 1; $('cStep').oninput({target: $('cStep')})")
     assert page.evaluate("groundMat.uniforms.cint.value") == 1 and page.inner_text("#cOut") == "1 m"
 
@@ -161,6 +174,34 @@ def check(browser):
       const r = sightline(layers, here.x, here.y, mesh.ez, s.x, s.y, s.z + ROUTE_LIFT).block; return r && r.r; })""")
     assert blocked[0] is None and abs(blocked[1] - RIDGE_E) < 60, blocked
     page.evaluate("openSheet('')")
+
+    page.evaluate("usePhoto('auto')")
+    settle(page)
+
+    # free move: fly up and forward, measure between two clicks, come back down
+    page.evaluate(f"standAt({LAT}, {LON}, {{heading: 90, pitch: 20}})")
+    settle(page)
+    page.evaluate("Fly.start()")
+    page.keyboard.down("w")
+    page.wait_for_function("Fly.height() > 40 && here.x - Fly.x0 > 100 || (Fly.x0 ??= here.x, false)", timeout=WAIT)
+    page.keyboard.up("w")
+    page.wait_for_function("!Fly.moving && !Fly.restAt", timeout=WAIT)
+    settle(page)
+    assert abs(page.evaluate("heading()") - 90) < 1 and page.evaluate("spotList().length") >= 1
+    page.evaluate("pitch = -.6; redraw()")
+    page.wait_for_function("!dirty")
+    page.touchscreen.tap(150, 420)
+    assert page.inner_text("#mDist") == "Click a second spot"
+    page.touchscreen.tap(240, 300)
+    a, b = page.evaluate("Fly.pts.map(p => [p.x, p.y, p.z])")
+    feet = float(page.inner_text("#mDist").split(" ft")[0].replace(",", ""))
+    rise = page.inner_text("#mElev")
+    assert abs(feet - math.dist(a, b) * 3.28084) < 1, (feet, a, b)
+    assert abs(b[2] - float(height(b[0], b[1]))) < 1.5 and rise[0] == ("+" if b[2] >= a[2] else "−"), rise
+    assert abs(float(rise[1:].split(" ft")[0]) - abs(b[2] - a[2]) * 3.28084) < 1, rise
+    page.evaluate("Fly.stop()")
+    settle(page)
+    assert abs(page.evaluate("cam.position.z - groundAt(layers, here.x, here.y)") - 1.65) < .1 and page.is_hidden("#meas")
 
     # augmented reality: compass + declination, whatever the gyro calls zero; dragging takes over from the compass
     page.click("#bAR")

@@ -38,7 +38,14 @@ body.ar{background:#000}
 body.ar .only-ar{display:flex}
 body.ar #bMotion,body.ar [data-open=photo]{display:none}
 #bMotion,#bAR{display:none}
-@media(pointer:coarse){#bMotion,#bAR{display:inline-flex}}
+@media(pointer:coarse){#bMotion,#bAR{display:inline-flex}#bFly{display:none}}
+body.fly #gl{cursor:crosshair}
+#meas{left:12px;top:calc(60px + var(--safeT));min-width:270px;padding:12px 50px 10px 14px}
+#meas dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;align-items:baseline}
+#meas dt{color:var(--mute)}#meas dd{margin:0;font:600 19px "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#meas p{font-size:13px;margin:6px 0 0}
+#marks{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#marks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffd23f;border:2.5px solid #14171c;box-shadow:0 0 0 1.5px #ffd23f}
 #sheet{right:12px;top:calc(60px + var(--safeT));width:min(360px,calc(100vw - 24px));padding:14px;max-height:calc(100dvh - 220px);overflow:auto;z-index:3}
 #sheet [data-tab]{display:grid;gap:8px}
 #sheet [data-tab=map]{grid-template-rows:auto}

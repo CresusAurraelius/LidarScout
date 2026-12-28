@@ -104,7 +104,7 @@ function render(){
   cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   sky.material.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, tmp4.copy(cam.projectionMatrixInverse));
   cam.getWorldDirection(look);
-  const near = Math.hypot(cam.position.x - ground.position.x, cam.position.y - ground.position.y) < 25, steep = Math.abs(look.z) > .75;
+  const near = !Fly.on && Math.hypot(cam.position.x - ground.position.x, cam.position.y - ground.position.y) < 25, steep = Math.abs(look.z) > .75;
   const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + Math.PI / SECTORS + .05, az = Math.atan2(look.x, look.y);
   sectors.forEach((o, s) => { const d = az - (s + .5) / SECTORS * 2 * Math.PI; o.visible = !near || steep || Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < half / Math.max(.4, Math.cos(Math.asin(look.z))); });
   for(const m of lineMats) m.uniforms.res.value.set(innerWidth, innerHeight);

@@ -3,10 +3,10 @@ const RINGS = PHONE ? [{half: 160, cap: 1024}, {half: 700, cap: 2048}, {half: 32
   : [{half: 250, cap: 2048}, {half: 1200, cap: 4096}, {half: 5000, cap: 4096}, {half: 20000, cap: 2048}];
 const LIST_RING = 2;                            // dates are looked up for this ring
 const RING_MOVE = .35;                          // re-centre a ring once you are this share of its half width off its middle
-const PHOTO_SRC = {auto: 'Newest NAIP: sharpest, about 0.3–0.6 m', naip: 'NAIP by year: 2004 on', wb: 'Esri Wayback: 2014 on', s2: 'Sentinel-2: 10 m, every few days', usfs: 'Old USFS aerials: 1930s on (NM, AZ, AK)', none: 'No photo'};
+const PHOTO_SRC = {none: 'Topo: shaded ground and contours', auto: 'Newest NAIP: sharpest, about 0.3–0.6 m', naip: 'NAIP by year: 2004 on', wb: 'Esri Wayback: 2014 on', s2: 'Sentinel-2: 10 m, every few days', usfs: 'Old USFS aerials: 1930s on (NM, AZ, AK)'};
 
 const Photos = {
-  src: 'auto', list: [], pick: null, tok: 0, rings: RINGS.map(() => null), busy: 0, failed: '', lists: new Map(),
+  src: 'none', list: [], pick: null, tok: 0, rings: RINGS.map(() => null), busy: 0, failed: '', lists: new Map(),
   onRing(){}, onChange(){},                      // set by the page: (i, {x, y, half, blob, label}) and ()
 
   frame(u, x, y, i){

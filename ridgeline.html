@@ -24,6 +24,12 @@
 <div id="chip" role="status"></div>
 <div id="msg" role="status" hidden></div>
 
+<div id="marks" aria-hidden="true"></div>
+<div id="meas" class="panel" role="status" hidden>
+  <button class="x" id="mClear" aria-label="Clear the measurement">×</button>
+  <dl><dt>Distance</dt><dd id="mDist"></dd><dt>Elevation</dt><dd id="mElev"></dd></dl>
+  <p id="mNote"></p>
+</div>
 <div id="card" class="panel" hidden>
   <button class="x" id="cardX" aria-label="Close">×</button>
   <h2 id="cardT"></h2><p id="cardP"></p>
@@ -63,6 +69,7 @@
   <div class="line only-ar" id="fRow"><label for="fill">Terrain</label><input id="fill" type="range" min="0" max="100" value="12"><output id="fOut"></output></div>
   <div class="btns">
     <button data-open="map">Map</button><button data-open="photo">Surface</button><button data-open="route">Routes</button>
+    <button id="bFly" aria-pressed="false" title="Fly with W A S D, click two spots to measure (F)">Free move</button>
     <button id="bMotion" aria-pressed="false" title="Look around by turning the phone">Motion</button>
     <button id="bNorth" class="only-ar">Reset north</button>
     <button id="bAR" class="primary" aria-pressed="false">AR</button>
@@ -84,6 +91,7 @@
 <script src="js/ridge/photos.js"></script>
 <script src="js/ridge/routes.js"></script>
 <script src="js/ridge/ar.js"></script>
+<script src="js/ridge/fly.js"></script>
 <script src="js/ridge/main.js"></script>
 </body>
 </html>
