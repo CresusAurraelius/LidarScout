@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ridgeline: terrain from where you stand</title>
+<meta name="description" content="See lidar terrain at eye level with contours down to 1 m, or over your phone's camera.">
+<meta name="theme-color" content="#14171c">
+<link rel="manifest" href="ridgeline.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/ridgeline.css">
+</head>
+<body>
+<video id="cam" muted playsinline hidden></video>
+<canvas id="gl" tabindex="0" aria-label="Terrain from the ground. Drag to look around, tap ground for its distance."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <a id="back" href="index.html" title="Back to Lidar Scout">‹ Scout</a>
+  <canvas id="tape" aria-hidden="true"></canvas>
+  <div id="head" role="status"></div>
+</header>
+<div id="chip" role="status"></div>
+<div id="msg" role="status" hidden></div>
+
+<div id="card" class="panel" hidden>
+  <button class="x" id="cardX" aria-label="Close">×</button>
+  <h2 id="cardT"></h2><p id="cardP"></p>
+  <canvas id="cardPlot" hidden></canvas>
+  <div class="btns"><button id="cardGo" class="primary">Stand here</button></div>
+</div>
+
+<section id="sheet" class="panel" hidden>
+  <button class="x" id="sheetX" aria-label="Close">×</button>
+  <div data-tab="map" hidden>
+    <h2>Pick where to stand</h2>
+    <form id="goForm"><input id="goIn" placeholder="Paste lat, lon" aria-label="Latitude, longitude" autocomplete="off"><button>Go</button><button type="button" id="goGps">My location</button></form>
+    <div id="lmap"></div>
+    <button id="goPin" class="primary" disabled>Tap the map to choose a spot</button>
+    <div id="kept"></div>
+  </div>
+  <div data-tab="photo" hidden>
+    <h2>Surface</h2>
+    <select id="pSrc" aria-label="Photo source"></select>
+    <div class="line" id="pNav"><button id="pOld" aria-label="Older photo">‹</button><select id="pDate" aria-label="Photo date"></select><button id="pNew" aria-label="Newer photo">›</button></div>
+    <p id="pInfo" aria-live="polite"></p>
+    <label class="tick"><input type="checkbox" id="oPeaks" checked> Summit names</label>
+    <label class="tick"><input type="checkbox" id="oCrest" checked> Ridge outlines</label>
+    <label class="line">Eye height <input id="oEye" type="number" min="0.5" max="120" step="0.1"> m</label>
+  </div>
+  <div data-tab="route" hidden>
+    <h2>Routes</h2>
+    <label id="rAdd" class="btn">Add KMZ, KML or GPX<input type="file" id="rFile" multiple hidden></label>
+    <label class="tick"><input type="checkbox" id="oHidden" checked> Dash the parts hidden by terrain</label>
+    <div id="rList"></div>
+    <p id="rInfo" aria-live="polite">Files stay on this device.</p>
+  </div>
+</section>
+
+<div id="dock" class="panel">
+  <div class="line" id="cRow"><label for="cStep">Contours</label><input id="cStep" type="range" min="0" max="7" step="1"><output id="cOut" for="cStep"></output></div>
+  <div class="line only-ar" id="fRow"><label for="fill">Terrain</label><input id="fill" type="range" min="0" max="100" value="12"><output id="fOut"></output></div>
+  <div class="btns">
+    <button data-open="map">Map</button><button data-open="photo">Surface</button><button data-open="route">Routes</button>
+    <button id="bMotion" aria-pressed="false" title="Look around by turning the phone">Motion</button>
+    <button id="bNorth" class="only-ar">Reset north</button>
+    <button id="bAR" class="primary" aria-pressed="false">AR</button>
+  </div>
+</div>
+
+<script>const $ = id => document.getElementById(id);</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<script src="js/usgs.js"></script>
+<script src="js/imagery.js"></script>
+<script src="js/store.js"></script>
+<script src="js/kml.js"></script>
+<script src="js/contours.js"></script>
+<script src="js/ridge/ground.js"></script>
+<script src="js/ridge/terrain.js"></script>
+<script src="js/ridge/view.js"></script>
+<script src="js/ridge/photos.js"></script>
+<script src="js/ridge/routes.js"></script>
+<script src="js/ridge/ar.js"></script>
+<script src="js/ridge/main.js"></script>
+</body>
+</html>

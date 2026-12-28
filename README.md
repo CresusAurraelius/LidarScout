@@ -12,6 +12,19 @@ parts of the national forests in New Mexico, Arizona and Alaska.
 
 GitHub Pages URL: https://cresusaurraelius.github.io/LidarScout/
 
+## Ridgeline: from where you stand
+
+`ridgeline.html` shows the same lidar from eye level. Open it from **Stand here** on the map or in a 3D view.
+
+- **Contours** slide from 1 m to 100 m and thin out with distance. An asterisk means the elevation there is coarser than the lines.
+- **Drag** to look, **scroll or pinch** to zoom, **W A S D** to walk. Tap the ground for its distance, height and slope, then **Stand here** to go there.
+- **Surface** picks the photo source and date. Your choice follows you as you move.
+- **Routes** takes KMZ, KML or GPX. Parts hidden by terrain are dashed. Tap a trail to see what is in the way.
+- **AR** (phones) draws ridge outlines, contours, summits and routes over the camera. Drag to line the ridges up with the real ones, pinch if they are the wrong size. **Terrain** sets how solid the ground looks.
+- **No signal:** the six newest spots you opened are kept on the device. Open a spot at home and it works there later.
+
+Terrain is bare ground: no trees or buildings. Phone compasses and GPS drift. Don't navigate by it.
+
 To enable publishing, open [Settings → Pages](https://github.com/CresusAurraelius/LidarScout/settings/pages),
 select **Deploy from a branch**, choose **main** and **/ (root)**, and save.
 GitHub Pages then publishes pushes to `main` automatically. No build step is needed.

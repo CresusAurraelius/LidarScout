@@ -1780,7 +1780,7 @@ function renderPick(){
     (r && r.note ? `<p class="ll">${esc(r.note)}</p>` : '') +
     `<p class="ll">${sq.nx.toLocaleString()} × ${sq.ny.toLocaleString()} points from USGS.</p>` +
     (sq.auto ? `<p class="ll">Auto uses 1 m, the full lidar detail, up to 1.2 km across. Bigger areas get coarser points to stay near 1.4 M, which rotates smoothly even on a phone.</p>` : '') +
-    `</details><button id="bOpen"${ok && !chosen.big ? '' : ' disabled'}>Open in 3D</button><button id="bEye" title="See it from the ground, or in augmented reality on a phone">Stand here</button>`;
+    `</details><button id="bOpen"${ok && !chosen.big ? '' : ' disabled'}>Open in 3D</button><button id="bEye" style="margin-left:6px" title="See it from the ground, or in augmented reality on a phone">Stand here</button>`;
   box.innerHTML = t;
   if($('pbShape')) $('pbShape').onchange = e => chooseShape(e.target.value === 'all' ? 'all' : +e.target.value);
   $('bOpen').onclick = openChosen; $('bEye').onclick = () => standAt(lat, lon);

@@ -1,0 +1,2 @@
+{"name": "Ridgeline", "short_name": "Ridgeline", "start_url": "ridgeline.html", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#14171c", "theme_color": "#14171c",
+ "icons": [{"src": "img/ridgeline.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}

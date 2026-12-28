@@ -14,7 +14,7 @@ async function getOK(url, opt){ const r = await fetch(url, opt); if(!r.ok) throw
 const jget = (url, opt) => retry(async () => (await getOK(url, opt)).json());
 async function pool(list, n, f){ let i = 0; await Promise.all(Array.from({length: Math.min(n, list.length)}, async () => { while(i < list.length){ const k = i++; await f(list[k], k); } })); }
 const toJpeg = c => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('the browser could not make the picture')), 'image/jpeg', .9));
-const toPng = c => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('the browser could not make the picture')), 'image/png'));
+const toClear = c => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('the browser could not make the picture')), 'image/webp', .92));   // keeps see-through gaps; PNG where a browser can't write WebP
 const day = d => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
 
 // Planetary Computer: catalogue search, then each scene cut to this box (PNG keeps the edges of a scene see-through)
@@ -52,7 +52,7 @@ async function pcImage(F, coll, items, q, native, solid){
   const c = document.createElement('canvas'); c.width = pw; c.height = ph;
   const g = c.getContext('2d'); if(!F.clear){ g.fillStyle = '#1d2026'; g.fillRect(0, 0, pw, ph); }
   parts.sort((a, b) => a[0] - b[0]).forEach(([, bm, x, y]) => g.drawImage(bm, x, y));
-  return F.clear ? toPng(c) : toJpeg(c);
+  return F.clear ? toClear(c) : toJpeg(c);
 }
 async function pcNaipList(F){
   const f = await stac({collections: ['naip'], bbox: F.bb, limit: 500,
@@ -196,7 +196,7 @@ async function agsImage(F, e){
   }
   if(hi - lo < 12) throw new Error('this flight has no picture over this area');
   if(whole) return b;
-  g.putImageData(im, 0, 0); return F.clear ? toPng(c) : toJpeg(c);
+  g.putImageData(im, 0, 0); return F.clear ? toClear(c) : toJpeg(c);
 }
 
 async function s2List(F, cloud){
@@ -302,7 +302,7 @@ async function wbImage(F, e, prog){
 }
 
 // one dated image cut to a frame. F = {u, L, B, W, H, cap, bb, ll}: UTM grid, SW corner, size in metres, most pixels a side,
-// lon/lat box, and metres -> [lon, lat]. F.clear asks for see-through gaps (PNG) in place of the page's dark ground.
+// lon/lat box, and metres -> [lon, lat]. F.clear asks for see-through gaps in place of the page's dark ground.
 function imgFetch(F, e, prog){
   return e.src === 'wb' ? wbImage(F, e, prog)
     : e.svc ? agsImage(F, e)
