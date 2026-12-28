@@ -120,8 +120,8 @@ const Lidar = {
         const q = this.cell(ix, iy); if(!q.files){ q.ready.then(() => this.pump()); continue; }
         for(let k = 0; k < q.files.length; k++){     // newest survey first; older ones only fill what it left empty
           const f = q.files[k], v = f.levels.find(v => v.d === c.d); if(!v) continue; let open = false;
-          const half = Math.abs((f.W - c.off) / c.d % 1 - .5) < .25,      // cells half a step off this window's: the worker averages them onto it
-            I = half ? Math.floor((f.W - c.off) / c.d) : Math.round((f.W - c.off) / c.d), J = half ? Math.floor((f.N - c.off) / c.d) : Math.round((f.N - c.off) / c.d) - 1, sx = v.tw * c.d, sy = v.th * c.d;
+          const half = Math.abs((f.W - c.off) / c.d % 1 - .5) < .25 ? .5 : 0,     // files without the usual 6 m border: USGS cut their 4 m cells 2 m southwest of the corner, which is this window's grid
+            I = Math.round((f.W - c.off) / c.d - half), J = Math.round((f.N - c.off) / c.d - half) - 1, sx = v.tw * c.d, sy = v.th * c.d;
           for(let a = Math.max(0, Math.floor((x - R - f.W) / sx)); a < v.cols && f.W + a * sx < x + R; a++) for(let b = Math.max(0, Math.floor((f.N - y - R) / sy)); b * v.th < v.h && f.N - b * sy > y - R; b++){
             const W = f.W + a * sx, N = f.N - b * sy, D = Math.hypot(Math.max(0, W - x, x - W - sx), Math.max(0, N - sy - y, y - N)); if(D > R) continue;
             const key = `${c.d}|${f.url}|${a}|${b}`, s = this.state.get(key), i0 = I + a * v.tw, top = J - b * v.th;
@@ -129,7 +129,7 @@ const Lidar = {
             const box = [Math.max(i0, c.ox), Math.max(top - v.th + 1, c.oy), Math.min(i0 + v.tw, c.ox + c.nx), Math.min(top + 1, c.oy + c.ny)]; if(box[0] >= box[2] || box[1] >= box[3]) continue;
             if(s?.box && s.box[0] <= box[0] && s.box[1] <= box[1] && s.box[2] >= box[2] && s.box[3] >= box[3]) continue;
             if(k && !this.gaps(c, box, x, y)) continue;
-            const job = {key, c, f, v, half, i0, top, box, n: b * v.cols + a, gaps: k > 0};
+            const job = {key, c, f, v, i0, top, box, n: b * v.cols + a, gaps: k > 0};
             if(this.kept.has(key)) this.put(job, this.kept.get(key)); else if(!v.len[job.n]) this.state.set(key, {clip: c, box}); else { open = true; list.push([D / c.d, job]); }
           }
           if(open) break;
@@ -157,7 +157,7 @@ const Lidar = {
       else { this.kept.set(key, z); if(this.kept.size > HOLD) this.kept.delete(this.kept.keys().next().value); this.put(j, z); }
       this.pump(); if(!this.busy) chip();
     });
-    w.postMessage({key, url: f.url, off: v.off[j.n], len: v.len[j.n], w: v.tw, h: v.th, cmp: v.cmp, pred: v.pred, little: f.little, nodata: f.nodata, half: j.half});
+    w.postMessage({key, url: f.url, off: v.off[j.n], len: v.len[j.n], w: v.tw, h: v.th, cmp: v.cmp, pred: v.pred, little: f.little, nodata: f.nodata});
   },
   put({key, c, v, i0, top, gaps}, z){            // into the window, the mesh worker's copy, and the graphics card
     this.kept.delete(key); this.kept.set(key, z);

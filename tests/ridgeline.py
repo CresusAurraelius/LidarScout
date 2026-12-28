@@ -57,7 +57,7 @@ def lzw(data):
 @lru_cache
 def lidar_file(ix, iy, hole=False):
     """A small stand-in for a USGS 1 m file: 10 km square, 1 m and 4 m levels, only the blocks near the test spot filled in.
-    The older kind (no hole) has no 6 m border, so its 4 m cells sit half a cell off the newer kind's."""
+    The older kind (no hole) has no 6 m border, and as in the real ones its 4 m cells lie 2 m southwest of where the header says."""
     levels, blobs, at = [], [], 0
     for step in (1, 4):
         edge = 6 if hole else 0
@@ -65,8 +65,9 @@ def lidar_file(ix, iy, hole=False):
         cols, offs, lens = math.ceil(n / t), [], []
         for b in range(cols):
             for a in range(cols):
-                x = west + (a * t + np.arange(t) + .5) * step
-                y = north - (b * t + np.arange(t) + .5) * step
+                skew = 2 if step == 4 and not hole else 0
+                x = west + (a * t + np.arange(t) + .5) * step - skew
+                y = north - (b * t + np.arange(t) + .5) * step - skew
                 if step == 1 and max(abs(x.mean() - X0), abs(y.mean() - Y0)) > 1400:
                     offs.append(0), lens.append(0)
                     continue
