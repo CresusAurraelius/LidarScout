@@ -1,6 +1,6 @@
 // ---------- free move: fly with W A S D, click two spots to measure ----------
 const FLY_LIFT = 30;                            // metres above ground when you drop into a new place
-const FLY_SPEED = [15, 1500], FLY_SHIFT = 4;    // metres a second: slowest near the ground, fastest high up; Shift multiplies
+const FLY_SPEED = [30, 1500], FLY_SHIFT = 4;    // metres a second: slowest near the ground, fastest high up; Shift multiplies
 const FLY_REST = 500;                           // ms without moving before fine detail is fetched
 const MEASURE_COL = '#ffd23f';
 const Fly = {
@@ -32,7 +32,7 @@ const Fly = {
     const K = this.keys, f = K.has('w') - K.has('s'), r = K.has('d') - K.has('a'), want = new THREE.Vector3();
     if(f || r){
       cam.getWorldDirection(look); want.copy(look).multiplyScalar(f).add(new THREE.Vector3(Math.cos(yaw), -Math.sin(yaw), 0).multiplyScalar(r));
-      want.setLength(Math.min(FLY_SPEED[1], Math.max(FLY_SPEED[0], this.height() * .9)) * (K.has('shift') ? FLY_SHIFT : 1));
+      want.setLength(Math.min(FLY_SPEED[1], Math.max(FLY_SPEED[0], this.height() * 1.2)) * (K.has('shift') ? FLY_SHIFT : 1));
     }
     this.v.lerp(want, 1 - Math.exp(-dt * 7));
     if(!f && !r && this.v.length() < .3){
@@ -74,9 +74,9 @@ const Fly = {
       const el = document.createElement('i'); $('marks').append(el); this.dots.push({el, v: p.w});
     }
     if(P.length === 1){ $('mDist').textContent = 'Click a second spot'; $('mElev').textContent = $('mNote').textContent = ''; return redraw(); }
-    const [a, b] = P, dz = b.z - a.z, D = Math.hypot(b.x - a.x, b.y - a.y, dz), both = m => `${m < 1609 ? ft(m) : (m / 1609.344).toFixed(2) + ' mi'} (${m < 1000 ? m.toFixed(m < 100 ? 1 : 0) + ' m' : (m / 1000).toFixed(2) + ' km'})`;
+    const [a, b] = P, dz = b.z - a.z, D = Math.hypot(b.x - a.x, b.y - a.y, dz), feet = m => m * FEET < 100 ? `${(m * FEET).toFixed(1)} ft` : ft(m), both = m => `${m < 1609 ? feet(m) : (m / 1609.344).toFixed(2) + ' mi'} (${m < 1000 ? m.toFixed(m < 100 ? 1 : 0) + ' m' : (m / 1000).toFixed(2) + ' km'})`;
     $('mDist').textContent = both(D);
-    $('mElev').textContent = `${dz >= 0 ? '+' : '−'}${ft(Math.abs(dz))} (${Math.abs(dz).toFixed(1)} m)`;
+    $('mElev').textContent = `${dz >= 0 ? '+' : '−'}${feet(Math.abs(dz))} (${Math.abs(dz).toFixed(1)} m)`;
     const cell = Math.max(a.cell, b.cell); $('mNote').textContent = cell > 1 ? `Read from ${cell} m elevation. Move closer and pause for finer.` : '1 m lidar at both ends';
     const seg = new Float32Array([...a.w.toArray(), ...b.w.toArray()]), s = new Float32Array([0, D]);
     for(const [o, n] of [[{w: 6, col: '#0b1210', op: .6}, 7], [{w: 3, col: MEASURE_COL}, 8], [{w: 3, col: MEASURE_COL, op: .8, hidden: true, dash: 1}, 9]]) this.group.add(lineMesh(seg, s, keepMat(lineMat(o)), n));
