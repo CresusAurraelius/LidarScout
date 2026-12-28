@@ -5,7 +5,7 @@ const FINE_STEPS = PHONE ? [200, 300, 500, 750, 1000] : [300, 500, 750, 1000, 15
 const FINE_START = PHONE ? 500 : 1000, MID_REACH = PHONE ? 2000 : 4000;     // 1 m out to the first, 4 m out to the second
 const CLIP_STEP = 64;                           // cells the window slides at a time
 const AT_ONCE = PHONE ? 4 : 6, HOLD = PHONE ? 30 : 140;     // downloads at a time; unpacked blocks kept for reuse (1 MB each)
-const CELL = 10000, NAMES_DAYS = 30, EMPTY = -9999;
+const CELL = 10000, NAMES_DAYS = 30, SURVEYS = 4, EMPTY = -9999;
 const TNM = 'https://tnmaccess.nationalmap.gov/api/v1/products';
 const ASK_AT = [0, 1500, 4000, 8000], ASK_LONGEST = 15000, EMPTIES = 3;     // the list sometimes hangs or wrongly says "nothing here": ask again at these times (ms), believe the third "nothing"
 
@@ -21,7 +21,7 @@ const Lidar = {
     return c;
   },
   list(bbox){                                    // first real answer wins
-    const url = `${TNM}?${qs({datasets: 'Digital Elevation Model (DEM) 1 meter', bbox: bbox.map(v => v.toFixed(5)).join(','), max: 100})}`;
+    const url = `${TNM}?${qs({datasets: 'Digital Elevation Model (DEM) 1 meter', bbox: bbox.map(v => v.toFixed(5)).join(','), max: 200})}`;
     return new Promise((ok, no) => {
       let over = false, empty = 0, left = ASK_AT.length;
       const end = (f, v) => { over = true; f(v); };
@@ -32,24 +32,31 @@ const Lidar = {
       }, ms);
     });
   },
+  // USGS's list has holes: files that exist but aren't in it. So ask about the squares around too, and try every survey found there on this one.
   async look(u, ix, iy, key){
-    const old = await cacheGet('files:' + key);
-    let list = old && Date.now() - old.t < NAMES_DAYS * 864e5 ? old.list : null;
-    if(!list){
-      const c = [[.02, .02], [.98, .02], [.02, .98], [.98, .98]].map(([a, b]) => u.inv((ix + a) * CELL, (iy + b) * CELL)), lo = c.map(p => p[0]), la = c.map(p => p[1]);
-      const items = await this.list([Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)]);
-      list = items.filter(i => { const m = /x(\d+)y(\d+)_/i.exec(i.downloadURL || ''); return m && +m[1] === ix && +m[2] === iy + 1 && /\.tif$/i.test(i.downloadURL); })
-        .sort((a, b) => String(b.publicationDate).localeCompare(String(a.publicationDate))).map(i => i.downloadURL);
-      if(items.length) cachePut('files:' + key, {t: Date.now(), list});
+    const old = await cacheGet('files:' + key), spot = `x${ix}y${iy + 1}_`;
+    let list = old && Date.now() - old.t < NAMES_DAYS * 864e5 ? old.list : null, sure = true;
+    const heads = await Promise.all((list || await this.names(u, ix, iy, spot)).map(async ({url, guess}) => {
+      try { return await this.head(url); } catch(e){ if(!guess || !e.gone) console.warn('lidar file', url, e); if(!e.gone) sure = false; return null; }
+    }));
+    const good = heads.filter(h => h && h.epsg % 100 === u.epsg % 100).slice(0, SURVEYS);
+    if(!good.length && !sure) throw new Error('no file could be read');
+    if(!list && sure && good.length) cachePut('files:' + key, {t: Date.now(), list: good.map(h => ({url: h.url}))});
+    return good;
+  },
+  async names(u, ix, iy, spot){                  // newest first; guess = not listed for this square, only next door
+    const c = [[-.98, -.98], [1.98, -.98], [-.98, 1.98], [1.98, 1.98]].map(([a, b]) => u.inv((ix + a) * CELL, (iy + b) * CELL)), lo = c.map(p => p[0]), la = c.map(p => p[1]), out = new Map();
+    const items = await this.list([Math.min(...lo), Math.min(...la), Math.max(...lo), Math.max(...la)]);
+    for(const {downloadURL: at, publicationDate: day} of items){
+      if(!/x\d+y\d+_[^/]*\.tif$/i.test(at || '')) continue;
+      const url = at.replace(/x\d+y\d+_(?=[^/]*$)/i, spot), had = out.get(url); out.set(url, {url, day: String(day), guess: url !== at && (!had || had.guess)});
     }
-    const heads = await Promise.all(list.slice(0, 4).map(url => this.head(url).catch(e => (console.warn('lidar file', url, e), null))));
-    if(list.length && !heads.some(Boolean)) throw new Error('no file could be read');
-    return heads.filter(h => h && h.epsg % 100 === u.epsg % 100);
+    return [...out.values()].sort((a, b) => a.guess - b.guess || b.day.localeCompare(a.day)).slice(0, 12).sort((a, b) => b.day.localeCompare(a.day));
   },
   async head(url){                               // the file's own table of contents
     const parts = [], grab = async (off, len) => {
       let p = parts.find(p => off >= p.off && off + len <= p.off + p.b.byteLength);
-      if(!p){ const r = await retry(async () => { const r = await fetch(url, {headers: {Range: `bytes=${off}-${off + Math.max(len, 65536) - 1}`}}); if(r.status !== 206) throw new Error('storage answered ' + r.status); return r.arrayBuffer(); }, 3); p = {off, b: r}; parts.push(p); }
+      if(!p){ const r = await retry(async () => { const r = await fetch(url, {headers: {Range: `bytes=${off}-${off + Math.max(len, 65536) - 1}`}}); if(r.status === 404 || r.status === 403) return null; if(r.status !== 206) throw new Error('storage answered ' + r.status); return r.arrayBuffer(); }, 3); if(!r) throw Object.assign(new Error('no such file'), {gone: true}); p = {off, b: r}; parts.push(p); }
       return new DataView(p.b, off - p.off, Math.min(len, p.b.byteLength - (off - p.off)));
     };
     const top = await grab(0, 8), le = top.getUint16(0) === 0x4949; if(top.getUint16(2, le) !== 42) throw new Error('not a plain TIFF');
@@ -113,7 +120,8 @@ const Lidar = {
         const q = this.cell(ix, iy); if(!q.files){ q.ready.then(() => this.pump()); continue; }
         for(let k = 0; k < q.files.length; k++){     // newest survey first; older ones only fill what it left empty
           const f = q.files[k], v = f.levels.find(v => v.d === c.d); if(!v) continue; let open = false;
-          const I = Math.round((f.W - c.off) / c.d), J = Math.round((f.N - c.off) / c.d) - 1, sx = v.tw * c.d, sy = v.th * c.d;
+          const half = Math.abs((f.W - c.off) / c.d % 1 - .5) < .25,      // cells half a step off this window's: the worker averages them onto it
+            I = half ? Math.floor((f.W - c.off) / c.d) : Math.round((f.W - c.off) / c.d), J = half ? Math.floor((f.N - c.off) / c.d) : Math.round((f.N - c.off) / c.d) - 1, sx = v.tw * c.d, sy = v.th * c.d;
           for(let a = Math.max(0, Math.floor((x - R - f.W) / sx)); a < v.cols && f.W + a * sx < x + R; a++) for(let b = Math.max(0, Math.floor((f.N - y - R) / sy)); b * v.th < v.h && f.N - b * sy > y - R; b++){
             const W = f.W + a * sx, N = f.N - b * sy, D = Math.hypot(Math.max(0, W - x, x - W - sx), Math.max(0, N - sy - y, y - N)); if(D > R) continue;
             const key = `${c.d}|${f.url}|${a}|${b}`, s = this.state.get(key), i0 = I + a * v.tw, top = J - b * v.th;
@@ -121,7 +129,7 @@ const Lidar = {
             const box = [Math.max(i0, c.ox), Math.max(top - v.th + 1, c.oy), Math.min(i0 + v.tw, c.ox + c.nx), Math.min(top + 1, c.oy + c.ny)]; if(box[0] >= box[2] || box[1] >= box[3]) continue;
             if(s?.box && s.box[0] <= box[0] && s.box[1] <= box[1] && s.box[2] >= box[2] && s.box[3] >= box[3]) continue;
             if(k && !this.gaps(c, box, x, y)) continue;
-            const job = {key, c, f, v, i0, top, box, n: b * v.cols + a, gaps: k > 0};
+            const job = {key, c, f, v, half, i0, top, box, n: b * v.cols + a, gaps: k > 0};
             if(this.kept.has(key)) this.put(job, this.kept.get(key)); else if(!v.len[job.n]) this.state.set(key, {clip: c, box}); else { open = true; list.push([D / c.d, job]); }
           }
           if(open) break;
@@ -149,7 +157,7 @@ const Lidar = {
       else { this.kept.set(key, z); if(this.kept.size > HOLD) this.kept.delete(this.kept.keys().next().value); this.put(j, z); }
       this.pump(); if(!this.busy) chip();
     });
-    w.postMessage({key, url: f.url, off: v.off[j.n], len: v.len[j.n], w: v.tw, h: v.th, cmp: v.cmp, pred: v.pred, little: f.little, nodata: f.nodata});
+    w.postMessage({key, url: f.url, off: v.off[j.n], len: v.len[j.n], w: v.tw, h: v.th, cmp: v.cmp, pred: v.pred, little: f.little, nodata: f.nodata, half: j.half});
   },
   put({key, c, v, i0, top, gaps}, z){            // into the window, the mesh worker's copy, and the graphics card
     this.kept.delete(key); this.kept.set(key, z);

@@ -56,10 +56,12 @@ def lzw(data):
 
 @lru_cache
 def lidar_file(ix, iy, hole=False):
-    """A small stand-in for a USGS 1 m file: 10 km square, 1 m and 4 m levels, only the blocks near the test spot filled in."""
+    """A small stand-in for a USGS 1 m file: 10 km square, 1 m and 4 m levels, only the blocks near the test spot filled in.
+    The older kind (no hole) has no 6 m border, so its 4 m cells sit half a cell off the newer kind's."""
     levels, blobs, at = [], [], 0
     for step in (1, 4):
-        n, west, north, t = 10012 // step, ix * 10000 - 6, iy * 10000 + 6, 512
+        edge = 6 if hole else 0
+        n, west, north, t = (10000 + 2 * edge) // step, ix * 10000 - edge, iy * 10000 + edge, 512
         cols, offs, lens = math.ceil(n / t), [], []
         for b in range(cols):
             for a in range(cols):
@@ -141,10 +143,12 @@ def serve(route):
         return route.fulfill(body=picture(256, 256, ((32768 + 2000) // 256, (32768 + 2000) % 256, 0)), content_type="image/png", headers=CORS)
     if "tnmaccess" in url:                # two surveys here: the newer one is empty in the east
         w, s, e, n = map(float, q["bbox"].split(","))
-        names = [f"https://prd-tnm.s3.amazonaws.com/1m/USGS_1M_13_x{x}y432_{p}.tif" for x in (49, 50) for p in ("OLD", "NEW")]
-        return route.fulfill(headers=CORS, json={"total": 4, "items": [{"downloadURL": u, "publicationDate": "2024-01-01" if "NEW" in u else "2019-01-01"} for u in names]})
+        names = [f"https://prd-tnm.s3.amazonaws.com/1m/USGS_1M_13_x{x}y432_{p}.tif" for x, p in ((49, "OLD"), (49, "NEW"), (50, "NEW"))]       # the older file under x50 exists but isn't listed
+        return route.fulfill(headers=CORS, json={"total": 3, "items": [{"downloadURL": u, "publicationDate": "2024-01-01" if "NEW" in u else "2019-01-01"} for u in names]})
     if "prd-tnm" in url:
         a, b = map(int, re.findall(r"\d+", route.request.headers["range"]))
+        if "y432_" not in url:
+            return route.fulfill(status=404, body="", headers=CORS)
         served.append((url, a, b))
         return route.fulfill(status=206, body=lidar_bytes(url)[a:b + 1], headers=CORS)
     if "stac/v1/search" in url:
@@ -212,6 +216,8 @@ def check(browser):
     for east, north in ((40, 900), (611.7, -40.4), (700.2, 512.9)):
         z = page.evaluate(f"layerAt(layers[0], {X0 + east}, {Y0 + north})")
         assert z and abs(z - float(height(X0 + east, Y0 + north))) < .15, (east, north, z)
+    four = page.evaluate(f"layerAt(Lidar.clips.find(c => c.d === 4), {X0 + 900}, {Y0 + 300})")
+    assert abs(four - float(height(X0 + 900, Y0 + 300))) < .4, four
     code = (ROOT / "js/ridge/lidar-worker.js").read_text()
     sample = bytes((i * 7 + i // 300) % 256 for i in range(3000))
     assert page.evaluate("([c, a, n]) => Array.from(new Function(c + ';return unLzw')()(new Uint8Array(a), n))", [code, list(lzw(sample)), 3000]) == list(sample)

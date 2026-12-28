@@ -33,7 +33,16 @@ function toHeights(raw, w, h, pred, little, nodata){
   for(let i = 0; i < z.length; i++) if(!(z[i] > -500 && z[i] < 9000) || z[i] === nodata) z[i] = NaN;
   return z;
 }
-async function block({url, off, len, w, h, cmp, pred, little, nodata}){
+function halfStep(z, w, h){                      // each cell becomes the average of itself and its neighbours west and north
+  const out = new Float32Array(z.length);
+  for(let r = 0; r < h; r++) for(let i = 0; i < w; i++){
+    const a = z[r * w + i]; let s = 0, n = 0;
+    for(const k of [r * w + i, r * w + Math.max(0, i - 1), Math.max(0, r - 1) * w + i, Math.max(0, r - 1) * w + Math.max(0, i - 1)]) if(z[k] === z[k]){ s += z[k]; n++; }
+    out[r * w + i] = a === a ? s / n : NaN;
+  }
+  return out;
+}
+async function block({url, off, len, w, h, cmp, pred, little, nodata, half}){
   let err;
   for(let k = 0; k < TRIES; k++){
     try {
@@ -43,7 +52,7 @@ async function block({url, off, len, w, h, cmp, pred, little, nodata}){
       else if(cmp === 8 || cmp === 32946) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
       else if(cmp !== 1) throw new Error('unknown packing ' + cmp);
       if(b.length < size) throw new Error('short block');
-      return toHeights(b, w, h, pred, little, nodata);
+      const z = toHeights(b, w, h, pred, little, nodata); return half ? halfStep(z, w, h) : z;
     } catch(e){ err = e; await new Promise(res => setTimeout(res, 400 * 2 ** k)); }
   }
   throw err;
