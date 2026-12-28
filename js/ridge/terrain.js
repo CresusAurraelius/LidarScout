@@ -1,8 +1,8 @@
 // ---------- terrain: which elevation to fetch, and spots kept for no signal ----------
 const PHONE = matchMedia('(pointer: coarse)').matches;
 const SPECS = PHONE                             // cell size and half width in metres, fine to coarse
-  ? [{d: 1, half: 400}, {d: 4, half: 2000}, {d: 10, half: 7000}, {d: 30, half: 21000, tiles: 12}]
-  : [{d: 1, half: 600}, {d: 3, half: 2400}, {d: 10, half: 8000}, {d: 30, half: 30000, tiles: 12}];
+  ? [{d: 1, half: 400}, {d: 4, half: 2000}, {d: 10, half: 7000, tiles: 14}, {d: 30, half: 21000, tiles: 12}]
+  : [{d: 1, half: 600}, {d: 3, half: 2400}, {d: 10, half: 8000, tiles: 14}, {d: 30, half: 30000, tiles: 12}];
 const MESH = PHONE ? {nAz: 1536, grow: .011} : {nAz: 2560, grow: .0085};
 const MOVE_ON = .45;                            // fetch a new layer once you are this share of its half width from its middle
 const KEEP_SPOTS = 6;                           // newest spots kept in the browser
@@ -20,7 +20,7 @@ async function usgsLayer(sq, stop){
   if(!got.ok.some(v => v)) throw new Error('USGS has no elevation here');
   return {L: sq.L, B: sq.B, d: sq.d, nx: sq.nx, ny: sq.ny, z: got.z};
 }
-// Mapzen terrain tiles: quick and dependable, about 30 m here. Used for far ground, and when USGS doesn't answer.
+// Mapzen terrain tiles: the same USGS 10 m data in ready-made pieces, so they arrive in a second or two (zoom 14 is about 8 m, 12 about 30 m).
 async function tileLayer(sq, zoom, stop){
   const G = 24, N = 256 * 2 ** zoom, px = new Float64Array((G + 1) ** 2), py = new Float64Array((G + 1) ** 2);
   for(let j = 0; j <= G; j++) for(let i = 0; i <= G; i++){
@@ -31,7 +31,7 @@ async function tileLayer(sq, zoom, stop){
   const W = (x1 - x0 + 1) * 256, src = new Float32Array(W * (y1 - y0 + 1) * 256).fill(NaN), list = [];
   for(let b = y0; b <= y1; b++) for(let a = x0; a <= x1; a++) list.push([a, b]);
   let ok = 0;
-  await pool(list, 10, async ([a, b]) => {
+  await pool(list, 16, async ([a, b]) => {
     if(stop()) return;
     try {
       const bm = await createImageBitmap(await retry(async () => (await getOK(`${TERRARIUM}/${zoom}/${a}/${b}.png`)).blob(), 3), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
@@ -57,9 +57,8 @@ async function tileLayer(sq, zoom, stop){
 }
 async function fetchLayer(u, x, y, spec, stop){
   const sq = specBox(u, x, y, spec);
-  if(spec.tiles) return tileLayer(sq, spec.tiles, stop);
-  try { return await usgsLayer(sq, stop); }
-  catch(e){ if(spec.d < 10) throw e; return tileLayer(sq, 13, stop); }     // something to stand on when USGS is down
+  if(!spec.tiles) return usgsLayer(sq, stop);    // lidar detail near you: only USGS has it, and it can take half a minute
+  try { return await tileLayer(sq, spec.tiles, stop); } catch(e){ return usgsLayer(sq, stop); }
 }
 
 // Spots kept for no signal: {lat, lon, name, epsg, t, layers, photos, peaks}, listed in localStorage under "ridgeSpots".

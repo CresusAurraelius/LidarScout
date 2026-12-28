@@ -258,7 +258,7 @@ function chip(){
   const t = [], need = here ? missing().filter(s => !layers.some(l => l.d === s.d)) : [];
   if(inAR || Phone.watch !== null){ const f = Phone.fix; t.push(f ? `GPS ±${ft(f.acc)}${f.acc > 20 ? ' <span class="warn">rough</span>' : ''}` : 'Waiting for GPS…'); }
   if(motion) t.push(Phone.locked ? 'North: lined up by you' : Phone.compass === 'live' ? 'North: phone compass' : performance.now() - Phone.start > 3000 ? '<span class="warn">No compass. Drag to line up.</span>' : 'Finding north…');
-  if(loadGround.busy && need.length) t.push(`Loading ${need.map(s => s.d + ' m').join(', ')} terrain…`);
+  if(loadGround.busy && need.length) t.push(`${need.every(s => !s.tiles) ? 'Sharpening: waiting on USGS for' : 'Loading'} ${need.map(s => s.d + ' m').join(' and ')} terrain…`);
   else if(loadGround.fails) t.push('<span class="warn">Some elevation didn’t load; using coarser ground.</span>');
   if(res) t.push(`<b>${esc(res.label)}</b>${opt.cont && opt.cont < 5 && res.m > 3 ? ' <span class="warn">* fine contours are filled in</span>' : ''}`);
   if(!inAR && Photos.src !== 'none') t.push(Photos.busy ? 'Loading photo…' : esc(Photos.rings[1]?.label || Photos.rings[0]?.label || ''));
