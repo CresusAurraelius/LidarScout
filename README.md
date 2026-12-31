@@ -14,7 +14,7 @@ GitHub Pages URL: https://cresusaurraelius.github.io/LidarScout/
 
 ## Ridgeline: from where you stand
 
-`ridgeline.html` shows the same lidar from eye level. Open it from **Stand here** on the map or in a 3D view.
+`ridgeline.html` shows the same lidar from eye level. Press **Stand here** on the map or in a 3D view, then click the spot (or one of your points).
 
 - **Contours** slide from 1 m to 100 m and thin out with distance. An asterisk means the elevation there is coarser than the lines.
 - **1 m lidar** sets how far out the finest detail reaches. It loads around you as you move. Farther means more to download: about 13 MB at 0.62 mi, 27 MB at 1.24 mi.

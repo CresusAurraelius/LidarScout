@@ -35,6 +35,8 @@ def serve(route):
     if url == URL + "spots.json":
         return route.fulfill(json=[])
     parts = urlsplit(url)
+    if parts.path.endswith("/ridgeline.html"):
+        return route.fulfill(body="<title>Ridgeline</title>", content_type="text/html")
     if parts.hostname in ("cdn.jsdelivr.net", "cdnjs.cloudflare.com") and parts.path.endswith(".js"):
         return route.fulfill(body=script(url), content_type="application/javascript")
     headers = {"Access-Control-Allow-Origin": "*"}
@@ -191,6 +193,32 @@ def check(browser):
     page.wait_for_timeout(1600)
     bar, prof = (page.locator(q).bounding_box() for q in ("#bar", "#prof"))
     assert prof["y"] + prof["height"] <= bar["y"], (bar, prof)
+
+    # Stand here goes where you click: a measured point, open ground, or a spot on the map.
+    def stand(button, x, y):
+        page.click(button)
+        expect(page.locator("#standTip")).to_be_visible()
+        page.mouse.click(x, y)
+        page.wait_for_url("**/ridgeline.html#at=*")
+        at = [float(n) for n in page.url.split("#at=")[1].split(",")]
+        page.goto(URL + "#at=36.200000,-112.200000,200x200@1")
+        page.wait_for_selector("#viewActions:visible")
+        return at
+
+    page.click("#bStand")
+    page.keyboard.press("Escape")
+    expect(page.locator("#standTip")).to_be_hidden()
+    first = [float(n) for n in page.locator("#read .ll").nth(1).inner_text().split("·")[1].split(",")]
+    box = page.locator(".lab").first.bounding_box()
+    assert math.dist(stand("#bStand", box["x"] + box["width"]/2, box["y"] + box["height"]/2), first) < 2e-6
+    count = page.evaluate("__pts().length")
+    ground = stand("#bStand", 500, 300)
+    assert 1e-4 < math.dist(ground, [36.2, -112.2]) < 2e-3, ground
+    assert page.evaluate("__pts().length") == count
+    page.click("#bMap")
+    page.wait_for_selector("#bEye")
+    spot = stand("#bEye", 700, 400)
+    assert 1e-5 < math.dist(spot, [36.2, -112.2]) < .1, spot
     assert not errors, errors
 
 
