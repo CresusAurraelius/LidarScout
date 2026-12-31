@@ -57,6 +57,20 @@ def serve_cliff(route):
     return route.fulfill(body=grid.tobytes(), headers={"Access-Control-Allow-Origin": "*"})
 
 
+def serve_canyon(route):
+    """V canyon running east along y=100 with a 60 m drop at x=100, and lower ground behind its north rim."""
+    parts = urlsplit(route.request.url)
+    if parts.hostname != "elevation.nationalmap.gov":
+        return serve(route)
+    w, h = map(int, parse_qs(parts.query)["size"][0].split(","))
+    grid = array.array("f")
+    for row in range(h):
+        off = h - row - .5 - 100
+        side = 0 if off > 8 else abs(off) + 10
+        grid.extend(1000 + side + (60 if x < w/2 else 0) for x in range(w))
+    return route.fulfill(body=grid.tobytes(), headers={"Access-Control-Allow-Origin": "*"})
+
+
 def library(page):
     return page.evaluate("JSON.parse(localStorage.getItem('tabs'))")
 
@@ -149,6 +163,26 @@ def check(browser):
     page.evaluate("__pts([[90, 100, 60], [105, 100, 0], [135, 100, 0]])")
     rows = [float(x) for x in page.locator("#read tbody td:nth-child(5)").all_inner_texts()]
     assert abs(rows[0] - 243) <= 2 and abs(rows[1] - 98) <= 1, rows
+
+    # Snap to minimum: points on the walls go sideways to the floor, and none goes over the drop or the rim.
+    canyon = new_context(1200)
+    canyon.route("**/exportImage*", serve_canyon)
+    page = canyon.new_page()
+    page.goto(URL + "#at=36.200000,-112.200000,200x200@1")
+    page.wait_for_selector("#viewActions:visible")
+    start = [[60, 104, 74], [96, 97, 73], [104, 103, 13], [150, 95, 15]]
+    page.evaluate("p => { __pts(p); }", start)
+    page.click("#bSide")
+    moved = page.evaluate("__pts()")
+    for (x0, _, z0), (x, y, z) in zip(start, moved):
+        assert abs(y - 100) <= 1 and abs(x - x0) <= 1.5 and z0 - 6 < z < z0, moved
+    page.click("#bUndo")
+    assert page.evaluate("__pts()") == start
+    page.click("#bUndo")
+    assert page.evaluate("__pts().length") == 3
+    page.click("#bSide")
+    bar, prof = (page.locator(q).bounding_box() for q in ("#bar", "#prof"))
+    assert prof["y"] + prof["height"] <= bar["y"], (bar, prof)
     assert not errors, errors
 
 

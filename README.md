@@ -38,6 +38,10 @@ Click the anchor, the lip, then the landing (more points where the rope would be
 **Path ft** in the table gives it for each segment. It has no margin for knots, stretch or
 undercuts, and lidar can miss by several feet at a cliff edge.
 
+**Snap to minimum** (or N) fixes points that landed on a wall. Each one slides sideways, square to the
+route, to the low point of the canyon there. Points don't slide along the route, so an anchor stays above its
+drop. It looks 10 m each way and stops at the far wall. Undo puts the points back.
+
 ## Working with 3D views
 
 - **Save view** names a tab and saves its camera, surface, imagery selection,

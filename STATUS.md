@@ -3,7 +3,7 @@
 **Updated:** 2026-12-31
 
 ## Works now
-- Lidar Scout (`index.html`): features are in `README.md`. Measuring leads with path length along the ground (for rope), next to vertical, and gives it per segment.
+- Lidar Scout (`index.html`): features are in `README.md`. Measuring leads with path length along the ground (for rope), next to vertical, and gives it per segment. Snap to minimum slides all points sideways to the canyon floor.
 - Ridgeline (`ridgeline.html`): opens as shaded topo with 1 m contours. 1 m lidar streams in around you as you move, with a slider for how far out (to 2 km on a computer, 1 km on a phone). Free move (mouse steers, W A S D, Space up, Tab swaps to the cursor for menus) with two-click measuring, zoom shown as a full-frame focal length, photos that follow you, routes, summit names, line-of-sight check, phone AR, spots kept for no signal.
 
 ## Next

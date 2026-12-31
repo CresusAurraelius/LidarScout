@@ -89,7 +89,7 @@ dialog input:focus{outline:1px solid var(--acc)}
 #view{position:fixed;inset:var(--top) 0 0 0}
 #view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);z-index:4}
-#read{top:calc(var(--top) + 12px);left:12px;width:370px;max-height:calc(100% - var(--top) - 124px);overflow:auto;padding:12px 14px}
+#read{top:calc(var(--top) + 12px);left:12px;width:370px;max-height:calc(100% - var(--top) - var(--bar, 46px) - 30px);overflow:auto;padding:12px 14px}
 #read h2{font:600 15px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 6px;color:var(--acc)}
 #read .ll{color:var(--mute);font-size:13px}
 #read .path{display:grid;grid-template-columns:auto 1fr;gap:0 20px;color:var(--mute);font-size:13px}
@@ -104,7 +104,7 @@ th:first-child,td:first-child{text-align:left}
 tr.big td{color:var(--acc);font-weight:600}
 #routes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 #routes button{font-size:14px;min-height:34px}
-#prof{right:12px;bottom:64px;width:min(460px,calc(100% - 24px));height:270px;padding:8px}
+#prof{right:12px;bottom:calc(var(--bar, 46px) + 18px);width:min(460px,calc(100% - 24px));height:270px;padding:8px}
 #prof .fig{position:absolute;inset:8px}
 #prof canvas{width:100%;height:100%;display:block}
 #rCont{width:120px;accent-color:var(--acc)}#rCont[hidden]{display:none}
@@ -302,6 +302,7 @@ button[aria-pressed=true]{background:var(--acc);color:#14171c;border-color:var(-
   <button id="bMove" aria-pressed="false" title="m: next click moves the nearest point">Move point</button>
   <button id="bLow" title="l: snap last point to lowest ground nearby">Snap low</button>
   <button id="bHigh" title="h: snap last point to highest ground nearby">Snap high</button>
+  <button id="bSide" title="n: slide every point sideways, square to the route, to the low point of the canyon there">Snap to minimum</button>
   <button id="bCont" aria-pressed="false" title="k">5 m contours</button>
   <input id="rCont" type="range" min="0" max="9" step="1" aria-label="Contour spacing" title="Contour spacing: 1 m to 500 m" hidden>
   <button id="bHome" title="r">Reset view</button>
@@ -828,6 +829,7 @@ function rod(p, q, r, color){
 }
 let labels = [];
 function update(){
+  beforeSnap = null;
   marks.children.slice().forEach(o => { marks.remove(o); o.geometry.dispose(); o.material.dispose(); });
   labels.forEach(l => l.remove()); labels = [];
   const rm = Math.max(.4, Math.max(S.Wm, S.Hm) / 500);
@@ -910,6 +912,7 @@ function drawProfile(){
   g.fillText(`Vertical ${(R.dZ * FT).toFixed(0)} ft · profile true 1:1`, 8, 33);
 }
 new ResizeObserver(() => S && drawProfile()).observe(pc);
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px')).observe($('bar'));   // panels stay clear of a wrapped toolbar
 
 // ---------- interaction ----------
 function place(p){
@@ -929,8 +932,38 @@ function snap(low){
     }
   if(best){ pts[last] = best; update(); }
 }
+// Snap to minimum: every point slides square to the route, so spacing along it holds and nothing goes down a drop.
+const SIDE_REACH = 10;     // m each way (or the snap radius, if that is larger)
+const SIDE_BUMP = .5;      // m of rise to look past; more than that is the far wall
+const ROUTE_REACH = 5;     // m: nearer neighbours are too close to say which way the route runs
+let beforeSnap = null;     // so Undo puts the points back
+function routeDir(i){
+  const far = step => { let j = i; while(pts[j + step]){ j += step; if(Math.hypot(pts[j][0]-pts[i][0], pts[j][1]-pts[i][1]) >= ROUTE_REACH) break; } return pts[j]; };
+  const a = far(-1), b = far(1), dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy);
+  return L < .1 ? null : [dx / L, dy / L];
+}
+function sideLow([x, y, z], [ux, uy]){             // lowest ground to either side, without climbing over a wall
+  const reach = Math.max(SIDE_REACH, snapR); let best = [x, y, z];
+  for(const side of [-1, 1]) for(let t = STEP, lo = z; t <= reach; t += STEP){
+    const X = x - uy * t * side, Y = y + ux * t * side;
+    if(X < 0 || Y < 0 || X > S.Wm || Y > S.Hm) break;
+    const h = elev(X, Y); if(h > lo + SIDE_BUMP) break;
+    lo = Math.min(lo, h); if(h < best[2] - .01) best = [X, Y, h];
+  }
+  return best;
+}
+function snapSide(){
+  let msg = 'Needs 2 points';
+  if(pts.length > 1){
+    const was = pts.slice(), now = pts.map((p, i) => { const d = routeDir(i); return d ? sideLow(p, d) : p; });
+    const n = now.filter((p, i) => p[0] !== was[i][0] || p[1] !== was[i][1]).length;
+    if(n){ pts = now; moving = false; update(); beforeSnap = was; }
+    msg = n ? `Moved ${n} of ${pts.length}` : 'Already lowest';
+  }
+  $('bSide').textContent = msg; setTimeout(() => $('bSide').textContent = 'Snap to minimum', 1500);
+}
 const act = {
-  undo(){ if(pts.length){ pts.pop(); last = Math.max(0, pts.length - 1); update(); } },
+  undo(){ if(beforeSnap){ pts = beforeSnap; update(); } else if(pts.length){ pts.pop(); last = Math.max(0, pts.length - 1); update(); } },
   clear(){ pts = []; last = 0; moving = false; update(); },
   move(){ moving = !!pts.length && !moving; update(); },
   photo(){ setMode(mat.uniforms.usePhoto.value ? 'elev' : 'photo', true); },
@@ -943,7 +976,7 @@ const act = {
   }
 };
 $('bUndo').onclick = act.undo; $('bClear').onclick = act.clear; $('bMove').onclick = act.move;
-$('bLow').onclick = () => snap(true); $('bHigh').onclick = () => snap(false);
+$('bLow').onclick = () => snap(true); $('bHigh').onclick = () => snap(false); $('bSide').onclick = snapSide;
 $('mPhoto').onclick = () => setMode('photo', true); $('mElev').onclick = () => setMode('elev', true); $('bCont').onclick = act.cont; $('bHome').onclick = home; $('bStand').onclick = () => { const p = pts[last]; const [la, lo] = p ? latlon(p[0], p[1]) : [S.lat, S.lon]; standAt(la, lo); }; $('bCopy').onclick = act.copy;
 let down = null, lastMouse = null, dragI = -1, dragEv = null;
 const cv = renderer.domElement, pv = new THREE.Vector3();
@@ -984,7 +1017,7 @@ addEventListener('keydown', e => {
   if(!S || e.target.closest('input,textarea,dialog,select') || !$('map').hidden) return;
   const k = e.key;
   if(k === 'x') act.clear(); else if(k === 'u' || k === 'Backspace') act.undo(); else if(k === 'm') act.move();
-  else if(k === 'l') snap(true); else if(k === 'h') snap(false); else if(k === 'i') act.photo(); else if(k === 'k') act.cont();
+  else if(k === 'l') snap(true); else if(k === 'h') snap(false); else if(k === 'n') snapSide(); else if(k === 'i') act.photo(); else if(k === 'k') act.cont();
   else if(k === 'r') home(); else if(k === '[' || k === ']'){ snapR = Math.max(.5, snapR * (k === '[' ? .7 : 1.4)); update(); }
   else if(k === ',' || k === '.') imgStep(k === ',' ? 1 : -1);
   else if(k === 'f' && lastMouse){ const p = pick(lastMouse); if(p){ controls.target.set(...p); controls.update(); } }
