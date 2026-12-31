@@ -104,17 +104,27 @@ th:first-child,td:first-child{text-align:left}
 tr.big td{color:var(--acc);font-weight:600}
 #routes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 #routes button{font-size:14px;min-height:34px}
-#bar .snap{display:inline-flex;align-items:center;gap:4px;padding-left:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px}
 #prof{right:12px;bottom:calc(var(--bar, 46px) + 18px);width:min(460px,calc(100% - 24px));height:270px;padding:8px}
 #prof .fig{position:absolute;inset:8px}
 #prof canvas{width:100%;height:100%;display:block}
 #rCont{width:120px;accent-color:var(--acc)}#rCont[hidden]{display:none}
-#bar{left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-radius:12px}
+#bar{left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px 0;align-items:flex-end;padding:6px 0;border-radius:12px;overflow:hidden}
+.grp{padding:0 12px;margin-left:-1px;border-left:1px solid var(--line)}   /* a divider that starts a row hides past the edge */
+.grp:first-child{border-left:0}
+.grp h3{font:600 12px/1.2 "Barlow Semi Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 4px}
+.grp>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.snap{display:inline-flex;align-items:center;font-size:14px;margin-right:10px;white-space:nowrap}
+.snap:last-child{margin-right:0}
+.snap button{border-radius:0;margin-left:-1px}
+.snap button:first-child{border-radius:8px 0 0 8px;margin-left:6px}
+.snap button:last-child{border-radius:0 8px 8px 0}
+.snap button:only-child{border-radius:8px}
+#bar button{font-size:14px;padding:0 10px;min-height:34px}
 button{font:500 15px Barlow,sans-serif;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:40px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.14)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button[aria-pressed=true]{background:var(--acc);color:#14171c;border-color:var(--acc)}
-#hint{color:var(--mute);font-size:13px;margin-left:auto;padding-right:6px}
+#hint{color:var(--mute);font-size:13px;margin-left:auto;padding:0 12px 8px}
 #mode{top:calc(var(--top) + 12px);right:12px;padding:6px;width:236px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #legend{padding:8px 4px 2px}
@@ -181,7 +191,10 @@ button[aria-pressed=true]{background:var(--acc);color:#14171c;border-color:var(-
   #view{position:relative;inset:auto;margin-top:var(--top);height:62vh}
   .panel{position:static;width:auto;max-height:none;margin:8px;border-radius:10px}
   #prof{height:230px;position:relative;inset:auto}
-  #bar{margin:8px}
+  #bar{margin:8px;display:block;padding:4px 0}
+  .grp{border-left:0;border-top:1px solid var(--line);padding:8px 10px}.grp:first-child{border-top:0}
+  #bar button{min-height:40px}
+  .snap{width:100%;margin:0}.snap button:first-child{margin-left:auto}
   #hint{display:none}
   #load{position:absolute;inset:var(--top) 0 auto 0;height:62vh}
   main{display:flex;flex-direction:column}
@@ -298,21 +311,30 @@ button[aria-pressed=true]{background:var(--acc);color:#14171c;border-color:var(-
 </div>
 <div id="load">Loading lidar…</div>
 <div id="bar" class="panel" role="toolbar" aria-label="Tools">
-  <button id="bUndo" title="u / Backspace">Undo</button>
-  <button id="bClear" title="x">Clear</button>
-  <button id="bMove" aria-pressed="false" title="m: next click moves the nearest point">Move point</button>
-  <span class="snap" role="group" aria-label="Snap to nearest minimum" title="Lowest ground inside the yellow circle, in any direction. [ and ] resize the circle.">Snap to nearest minimum
-    <button id="bLow" title="l: the selected point (yellow circle)">Selected</button><button id="bLowAll" title="Shift+L: every point">All</button></span>
-  <span class="snap" role="group" aria-label="Local slot minimum" title="Slides sideways only, square to the route, to the low point of the canyon there">Local slot minimum
-    <button id="bSide" title="n: the selected point (yellow circle)">Selected</button><button id="bSideAll" title="Shift+N: every point">All</button></span>
-  <button id="bHigh" title="h: snap the selected point to the highest ground nearby">Snap high</button>
-  <button id="bCont" aria-pressed="false" title="k">5 m contours</button>
-  <input id="rCont" type="range" min="0" max="9" step="1" aria-label="Contour spacing" title="Contour spacing: 1 m to 500 m" hidden>
-  <button id="bHome" title="r">Reset view</button>
-  <button id="bStand" title="Eye-level view from your last point (or the middle of this area)">Stand here</button>
-  <button id="bCopy">Copy points</button>
-  <button id="bStl" aria-pressed="false" title="Export this square as a 3D-printable STL">STL</button>
-  <button id="bGE" aria-pressed="false" title="Download a KMZ for Google Earth: this area's elevation as image layers (hillshade, slope, colours, contours), plus your points">Google Earth</button>
+  <div class="grp" role="group" aria-label="Points"><h3>Points</h3><div>
+    <button id="bUndo" title="u / Backspace">Undo</button>
+    <button id="bMove" aria-pressed="false" title="m: next click moves the nearest point">Move</button>
+    <button id="bClear" title="x: remove every point">Clear</button>
+  </div></div>
+  <div class="grp" role="group" aria-label="Snap to"><h3>Snap to</h3><div>
+    <span class="snap" role="group" aria-label="Snap to nearest minimum" title="Lowest ground inside the yellow circle, in any direction. [ and ] resize the circle.">Nearest minimum
+      <button id="bLow" title="l: the selected point (yellow circle)">Selected</button><button id="bLowAll" title="Shift+L: every point">All</button></span>
+    <span class="snap" role="group" aria-label="Snap to local slot minimum" title="Slides sideways only, square to the route, to the low point of the canyon there">Local slot minimum
+      <button id="bSide" title="n: the selected point (yellow circle)">Selected</button><button id="bSideAll" title="Shift+N: every point">All</button></span>
+    <span class="snap" role="group" aria-label="Snap to nearest high point" title="Highest ground inside the yellow circle">High point
+      <button id="bHigh" title="h: the selected point (yellow circle)">Selected</button></span>
+  </div></div>
+  <div class="grp" role="group" aria-label="View"><h3>View</h3><div>
+    <button id="bHome" title="r">Reset</button>
+    <button id="bStand" title="Eye-level view from your last point (or the middle of this area)">Stand here</button>
+    <button id="bCont" aria-pressed="false" title="k">5 m contours</button>
+    <input id="rCont" type="range" min="0" max="9" step="1" aria-label="Contour spacing" title="Contour spacing: 1 m to 500 m" hidden>
+  </div></div>
+  <div class="grp" role="group" aria-label="Export"><h3>Export</h3><div>
+    <button id="bCopy" title="Copy the points as a table: latitude, longitude, elevation">Copy points</button>
+    <button id="bStl" aria-pressed="false" title="Export this square as a 3D-printable STL">STL</button>
+    <button id="bGE" aria-pressed="false" title="Download a KMZ for Google Earth: this area's elevation as image layers (hillshade, slope, colours, contours), plus your points">Google Earth</button>
+  </div></div>
   <span id="hint">Click to add a point · drag a point to move it · drag to rotate · right-drag to pan · double-click to orbit there</span>
 </div>
 <section id="prof" class="panel" aria-label="Elevation profile" style="display:none"><div class="fig"><canvas id="pc"></canvas></div></section>
