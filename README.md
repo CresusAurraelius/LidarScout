@@ -34,7 +34,7 @@ GitHub Pages then publishes pushes to `main` automatically. No build step is nee
 ## Measuring rope for a rappel
 
 Click the anchor, the lip, then the landing (more points where the rope would bend).
-**Path length** follows the ground through your points, so it counts the run from the anchor to the edge and any slope.
+**Over the ground (Rope Length)**, in the panel and on the profile, follows the ground through your points, so it counts the run from the anchor to the edge and any slope.
 **Path ft** in the table gives it for each segment. It has no margin for knots, stretch or
 undercuts, and lidar can miss by several feet at a cliff edge.
 

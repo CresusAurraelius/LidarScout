@@ -92,7 +92,7 @@ dialog input:focus{outline:1px solid var(--acc)}
 #read{top:calc(var(--top) + 12px);left:12px;width:370px;max-height:calc(100% - var(--top) - 124px);overflow:auto;padding:12px 14px}
 #read h2{font:600 15px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 6px;color:var(--acc)}
 #read .ll{color:var(--mute);font-size:13px}
-#read .path{display:grid;grid-template-columns:1fr 1fr;color:var(--mute);font-size:13px}
+#read .path{display:grid;grid-template-columns:auto 1fr;gap:0 20px;color:var(--mute);font-size:13px}
 #read .path b{display:block;color:var(--acc);font-size:24px;line-height:1.2}
 .kv{display:grid;grid-template-columns:auto 1fr 1fr;gap:1px 12px;font-variant-numeric:tabular-nums;margin:6px 0 10px}
 .kv span:nth-child(3n+2),.kv span:nth-child(3n){text-align:right;white-space:nowrap}
@@ -859,7 +859,7 @@ function readout(){
   if(n === 1){ const [la, lo] = latlon(...pts[0]); h += `<p>1 · ${la.toFixed(6)}, ${lo.toFixed(6)}<br>${Z(pts[0]).toFixed(1)} m · ${(Z(pts[0]) * FT).toFixed(0)} ft</p><p class="ll">Click the next point.</p>`; }
   if(R){
     const [la, lo] = latlon(...pts[0]), [lb, ob] = latlon(...pts.at(-1));
-    h += `<div class="path"><span>Path length<b>${(R.surf * FT).toFixed(0)} ft</b>${R.surf.toFixed(1)} m</span><span>Vertical<b>${(R.dZ * FT).toFixed(0)} ft</b>${R.dZ.toFixed(1)} m</span></div>
+    h += `<div class="path"><span>Over the ground (Rope Length)<b>${(R.surf * FT).toFixed(0)} ft</b>${R.surf.toFixed(1)} m</span><span>Vertical<b>${(R.dZ * FT).toFixed(0)} ft</b>${R.dZ.toFixed(1)} m</span></div>
     <p class="ll">Follows the ground through your points, over edges and down slopes. Add your own rope margin.</p>
     <div class="ll">1 · ${la.toFixed(6)}, ${lo.toFixed(6)} · ${Z(pts[0]).toFixed(1)} m<br>${n} · ${lb.toFixed(6)}, ${ob.toFixed(6)} · ${Z(pts.at(-1)).toFixed(1)} m</div>
     <div class="kv"><span>Δ East</span>${mft(R.dE)}<span>Δ North</span>${mft(R.dN)}<span>Δ Vertical</span>${mft(R.dZ)}
@@ -883,7 +883,7 @@ function drawProfile(){
   g.clearRect(0, 0, W, H); g.font = '13px Barlow, sans-serif'; g.fillStyle = '#9ea4ab';
   const R = measure();
   if(!S || !R || R.pp < .1){ g.fillText('Profile appears after two points', 12, 22); return; }
-  const {s, z, vs} = samples(true), L = 46, T = 26, pw = W - L - 12, ph = H - T - 28;
+  const {s, z, vs} = samples(true), L = 46, T = 42, pw = W - L - 12, ph = H - T - 28;
   const zt = z.map(v => v + S.zmin), zlo = Math.min(...zt), zhi = Math.max(...zt);
   const mpp = Math.max((s.at(-1) - s[0]) / pw, (zhi - zlo) * 1.1 / ph);       // same m per pixel both ways: true 1:1
   const xc = (s[0] + s.at(-1)) / 2, zc = (zlo + zhi) / 2;
@@ -905,7 +905,9 @@ function drawProfile(){
   vs.forEach((v, i) => { g.fillStyle = '#' + col(i).toString(16).padStart(6, '0'); g.beginPath(); g.arc(X(v), Y(Z(pts[i])), 5, 0, 7); g.fill(); });
   g.restore();
   g.fillStyle = '#ece6da'; g.textAlign = 'left'; g.font = '600 14px Barlow, sans-serif';
-  g.fillText(`Profile, true 1:1 · path ${(R.surf * FT).toFixed(0)} ft · vertical ${(R.dZ * FT).toFixed(0)} ft`, 8, 16);
+  g.fillText(`Over the ground (Rope Length): ${(R.surf * FT).toFixed(0)} ft`, 8, 16);
+  g.fillStyle = '#9ea4ab'; g.font = '13px Barlow, sans-serif';
+  g.fillText(`Vertical ${(R.dZ * FT).toFixed(0)} ft · profile true 1:1`, 8, 33);
 }
 new ResizeObserver(() => S && drawProfile()).observe(pc);
 
