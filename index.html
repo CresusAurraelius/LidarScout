@@ -89,9 +89,11 @@ dialog input:focus{outline:1px solid var(--acc)}
 #view{position:fixed;inset:var(--top) 0 0 0}
 #view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);z-index:4}
-#read{top:calc(var(--top) + 12px);left:12px;width:370px;max-height:calc(100% - 150px);overflow:auto;padding:12px 14px}
+#read{top:calc(var(--top) + 12px);left:12px;width:370px;max-height:calc(100% - var(--top) - 124px);overflow:auto;padding:12px 14px}
 #read h2{font:600 15px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 6px;color:var(--acc)}
 #read .ll{color:var(--mute);font-size:13px}
+#read .path{display:grid;grid-template-columns:1fr 1fr;color:var(--mute);font-size:13px}
+#read .path b{display:block;color:var(--acc);font-size:24px;line-height:1.2}
 .kv{display:grid;grid-template-columns:auto 1fr 1fr;gap:1px 12px;font-variant-numeric:tabular-nums;margin:6px 0 10px}
 .kv span:nth-child(3n+2),.kv span:nth-child(3n){text-align:right;white-space:nowrap}
 .kv span:nth-child(3n+1){color:var(--mute)}
@@ -800,15 +802,18 @@ function samples(extend){
 function measure(){
   if(pts.length < 2) return null;
   const A = pts[0], B = pts.at(-1), dE = B[0]-A[0], dN = B[1]-A[1], dZ = B[2]-A[2], plan = Math.hypot(dE, dN);
-  let cum = 0, pp = 0; const segs = [];
+  let cum = 0, pp = 0, line = 0; const segs = [];
   for(let i = 1; i < pts.length; i++){
     const a = pts[i-1], b = pts[i], p = Math.hypot(b[0]-a[0], b[1]-a[1]), dz = b[2]-a[2];
-    cum += dz; pp += p; segs.push({i, p, dz, cum, ang: Math.atan2(dz, p) * 180 / Math.PI});
+    cum += dz; pp += p; line += Math.hypot(p, dz); segs.push({i, p, dz, cum, path: 0, ang: Math.atan2(dz, p) * 180 / Math.PI});
   }
-  const {s, z} = samples(false); let surf = 0;
-  for(let i = 1; i < s.length; i++) surf += Math.hypot(s[i]-s[i-1], z[i]-z[i-1]);
+  const {s, z, vs} = samples(false); let surf = 0;           // path: laid along the ground, so it goes over a lip, not through it
+  for(let i = 1, k = 0; i < s.length; i++){
+    while(k < segs.length - 1 && s[i] > vs[k+1]) k++;
+    const l = Math.hypot(s[i]-s[i-1], z[i]-z[i-1]); surf += l; segs[k].path += l;
+  }
   return {dE, dN, dZ, plan, EZ: Math.hypot(dE, dZ), NZ: Math.hypot(dN, dZ), d3: Math.hypot(plan, dZ),
-    ang: Math.atan2(dZ, plan) * 180 / Math.PI, brg: (Math.atan2(dE, dN) * 180 / Math.PI + 360) % 360, segs, pp, surf};
+    ang: Math.atan2(dZ, plan) * 180 / Math.PI, brg: (Math.atan2(dE, dN) * 180 / Math.PI + 360) % 360, segs, pp, line, surf};
 }
 
 // ---------- drawing ----------
@@ -854,13 +859,15 @@ function readout(){
   if(n === 1){ const [la, lo] = latlon(...pts[0]); h += `<p>1 · ${la.toFixed(6)}, ${lo.toFixed(6)}<br>${Z(pts[0]).toFixed(1)} m · ${(Z(pts[0]) * FT).toFixed(0)} ft</p><p class="ll">Click the next point.</p>`; }
   if(R){
     const [la, lo] = latlon(...pts[0]), [lb, ob] = latlon(...pts.at(-1));
-    h += `<div class="ll">1 · ${la.toFixed(6)}, ${lo.toFixed(6)} · ${Z(pts[0]).toFixed(1)} m<br>${n} · ${lb.toFixed(6)}, ${ob.toFixed(6)} · ${Z(pts.at(-1)).toFixed(1)} m</div>
+    h += `<div class="path"><span>Path length<b>${(R.surf * FT).toFixed(0)} ft</b>${R.surf.toFixed(1)} m</span><span>Vertical<b>${(R.dZ * FT).toFixed(0)} ft</b>${R.dZ.toFixed(1)} m</span></div>
+    <p class="ll">Follows the ground through your points, over edges and down slopes. Add your own rope margin.</p>
+    <div class="ll">1 · ${la.toFixed(6)}, ${lo.toFixed(6)} · ${Z(pts[0]).toFixed(1)} m<br>${n} · ${lb.toFixed(6)}, ${ob.toFixed(6)} · ${Z(pts.at(-1)).toFixed(1)} m</div>
     <div class="kv"><span>Δ East</span>${mft(R.dE)}<span>Δ North</span>${mft(R.dN)}<span>Δ Vertical</span>${mft(R.dZ)}
     <span>Plan (E–N)</span>${mft(R.plan)}<span>Looking N (E–Z)</span>${mft(R.EZ)}<span>Looking E (N–Z)</span>${mft(R.NZ)}
     <span>Straight 3D</span>${mft(R.d3)}<span>Angle · bearing</span><span>${R.ang.toFixed(1)}°</span><span>${R.brg.toFixed(0)}°</span>
-    ${n > 2 ? `<span>Path, plan</span>${mft(R.pp)}` : ''}<span>Over the ground</span>${mft(R.surf)}</div>
-    <table><thead><tr><th>Seg</th><th>Plan m</th><th>Drop m</th><th>Drop ft</th><th>Angle</th><th>Total ft</th></tr></thead><tbody>
-    ${R.segs.map(s => `<tr class="${Math.abs(s.ang) > 60 && Math.abs(s.dz) > 5 ? 'big' : ''}"><td>${s.i}–${s.i + 1}</td><td>${s.p.toFixed(1)}</td><td>${s.dz.toFixed(1)}</td><td>${(s.dz * FT).toFixed(0)}</td><td>${s.ang.toFixed(0)}°</td><td>${(s.cum * FT).toFixed(0)}</td></tr>`).join('')}
+    ${n > 2 ? `<span>Path, plan</span>${mft(R.pp)}<span>Point to point</span>${mft(R.line)}` : ''}</div>
+    <table><thead><tr><th>Seg</th><th>Plan m</th><th>Drop m</th><th>Drop ft</th><th>Path ft</th><th>Angle</th><th>Total drop ft</th></tr></thead><tbody>
+    ${R.segs.map(s => `<tr class="${Math.abs(s.ang) > 60 && Math.abs(s.dz) > 5 ? 'big' : ''}"><td>${s.i}–${s.i + 1}</td><td>${s.p.toFixed(1)}</td><td>${s.dz.toFixed(1)}</td><td>${(s.dz * FT).toFixed(0)}</td><td>${(s.path * FT).toFixed(0)}</td><td>${s.ang.toFixed(0)}°</td><td>${(s.cum * FT).toFixed(0)}</td></tr>`).join('')}
     </tbody></table><p class="ll">Orange rows: steeper than 60° and more than 5 m — likely rappels.${n === 2 ? ' Red, green and blue lines show Δ East, North, Vertical.' : ''}</p>`;
   }
   if(moving) h += `<p style="color:var(--acc)">Next click moves the nearest point.</p>`;
@@ -898,7 +905,7 @@ function drawProfile(){
   vs.forEach((v, i) => { g.fillStyle = '#' + col(i).toString(16).padStart(6, '0'); g.beginPath(); g.arc(X(v), Y(Z(pts[i])), 5, 0, 7); g.fill(); });
   g.restore();
   g.fillStyle = '#ece6da'; g.textAlign = 'left'; g.font = '600 14px Barlow, sans-serif';
-  g.fillText(`Profile, true 1:1 · total ${R.dZ.toFixed(1)} m (${(R.dZ * FT).toFixed(0)} ft) over ${R.pp.toFixed(0)} m`, 8, 16);
+  g.fillText(`Profile, true 1:1 · path ${(R.surf * FT).toFixed(0)} ft · vertical ${(R.dZ * FT).toFixed(0)} ft`, 8, 16);
 }
 new ResizeObserver(() => S && drawProfile()).observe(pc);
 

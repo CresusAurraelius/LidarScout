@@ -31,6 +31,13 @@ To enable publishing, open [Settings → Pages](https://github.com/CresusAurrael
 select **Deploy from a branch**, choose **main** and **/ (root)**, and save.
 GitHub Pages then publishes pushes to `main` automatically. No build step is needed.
 
+## Measuring rope for a rappel
+
+Click the anchor, the lip, then the landing (more points where the rope would bend).
+**Path length** follows the ground through your points, so it counts the run from the anchor to the edge and any slope.
+**Path ft** in the table gives it for each segment. It has no margin for knots, stretch or
+undercuts, and lidar can miss by several feet at a cliff edge.
+
 ## Working with 3D views
 
 - **Save view** names a tab and saves its camera, surface, imagery selection,

@@ -48,6 +48,15 @@ def serve(route):
     return route.abort()
 
 
+def serve_cliff(route):
+    parts = urlsplit(route.request.url)
+    if parts.hostname != "elevation.nationalmap.gov":
+        return serve(route)
+    w, h = map(int, parse_qs(parts.query)["size"][0].split(","))
+    grid = array.array("f", (1060 if x < w/2 else 1000 for y in range(h) for x in range(w)))
+    return route.fulfill(body=grid.tobytes(), headers={"Access-Control-Allow-Origin": "*"})
+
+
 def library(page):
     return page.evaluate("JSON.parse(localStorage.getItem('tabs'))")
 
@@ -127,6 +136,19 @@ def check(browser):
     assert entries[-1]["pose"]["points"] == view["points"]
     assert entries[-2]["pose"]["points"] == []
     assert entries[-2]["saved"]["points"] == view["points"]
+
+    # Rope path: anchor 10 m back from the lip of a 60 m cliff, landing 5 m out from its foot.
+    cliff = new_context(1200)
+    cliff.route("**/exportImage*", serve_cliff)
+    page = cliff.new_page()
+    page.goto(URL + "#at=36.200000,-112.200000,200x200@1")
+    page.wait_for_selector("#viewActions:visible")
+    page.evaluate("__pts([[90, 100, 60], [105, 100, 0]])")
+    path, drop = [float(x.split()[0]) for x in page.locator("#read .path b").all_inner_texts()]
+    assert drop == -197 and abs(path - 243) <= 2, (path, drop)   # a straight line through the rock is 203
+    page.evaluate("__pts([[90, 100, 60], [105, 100, 0], [135, 100, 0]])")
+    rows = [float(x) for x in page.locator("#read tbody td:nth-child(5)").all_inner_texts()]
+    assert abs(rows[0] - 243) <= 2 and abs(rows[1] - 98) <= 1, rows
     assert not errors, errors
 
 
