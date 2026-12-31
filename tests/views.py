@@ -164,7 +164,7 @@ def check(browser):
     rows = [float(x) for x in page.locator("#read tbody td:nth-child(5)").all_inner_texts()]
     assert abs(rows[0] - 243) <= 2 and abs(rows[1] - 98) <= 1, rows
 
-    # Snap to minimum: points on the walls go sideways to the floor, and none goes over the drop or the rim.
+    # Local slot minimum: points on the walls go sideways to the floor, and none goes over the drop or the rim.
     canyon = new_context(1200)
     canyon.route("**/exportImage*", serve_canyon)
     page = canyon.new_page()
@@ -172,7 +172,7 @@ def check(browser):
     page.wait_for_selector("#viewActions:visible")
     start = [[60, 104, 74], [96, 97, 73], [104, 103, 13], [150, 95, 15]]
     page.evaluate("p => { __pts(p); }", start)
-    page.click("#bSide")
+    page.click("#bSideAll")
     moved = page.evaluate("__pts()")
     for (x0, _, z0), (x, y, z) in zip(start, moved):
         assert abs(y - 100) <= 1 and abs(x - x0) <= 1.5 and z0 - 6 < z < z0, moved
@@ -180,7 +180,15 @@ def check(browser):
     assert page.evaluate("__pts()") == start
     page.click("#bUndo")
     assert page.evaluate("__pts().length") == 3
-    page.click("#bSide")
+    page.evaluate("p => { __pts(p); }", start)
+    for button, changed in (("#bSide", [3]), ("#bLow", [3]), ("#bLowAll", [0, 1, 2, 3])):
+        page.click(button)
+        assert [i for i, p in enumerate(page.evaluate("__pts()")) if p != start[i]] == changed, button
+        page.keyboard.press("u")
+        assert page.evaluate("__pts()") == start
+    page.keyboard.press("Shift+N")
+    assert page.evaluate("__pts()") == moved
+    page.wait_for_timeout(1600)
     bar, prof = (page.locator(q).bounding_box() for q in ("#bar", "#prof"))
     assert prof["y"] + prof["height"] <= bar["y"], (bar, prof)
     assert not errors, errors
